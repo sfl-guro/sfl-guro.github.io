@@ -2623,7 +2623,7 @@ function boostTypeShortName(type) {
 }
 
 function boostTypeChipHtml(count, type) {
-  return `<span class="turnaround-boost-chip">+${count}${getIcon(type)}${escapeHtml(boostTypeShortName(type))}</span>`;
+  return `<span class="turnaround-boost-chip">x${count}${getIcon(type)}${escapeHtml(boostTypeShortName(type))}</span>`;
 }
 
 export function renderSeaBlessedBoostHtml(row) {
@@ -2652,15 +2652,14 @@ export function renderTurnaroundBoostHtml(row) {
   const types = Object.keys(counts);
   if (!types.length) return "";
   const chipsRow = `<div class="turnaround-boost-row is-types">${types.map(type => boostTypeChipHtml(counts[type], type)).join("")}</div>`;
-  return `<div class="turnaround-boost-wrap"><div class="turnaround-boost-label" title="Turnaround's PRNG counter is farm-wide per tree type, not per individual tree — so this predicts only the very next chop(s) of that type, whichever tree(s) you happen to chop first. It doesn't mean every tree of that type will regrow.">⚡ Turn Around Boost</div>${chipsRow}</div>`;
+  return `<div class="turnaround-boost-wrap"><div class="turnaround-boost-label" title="Turnaround's PRNG counter is farm-wide per tree type, not per individual tree — so this predicts only the very next chop(s) of that type, whichever tree(s) you happen to chop first. It doesn't mean every tree of that type will regrow.">⚡ Turn Around Proc</div>${chipsRow}</div>`;
 }
 
 export function renderGoldInstantMineBoostHtml(row) {
   const types = row.goldInstantMineTypesPredicted;
   if (!types || !types.length) return "";
-  const typeList = types.join(", ");
   const chipsRow = `<div class="turnaround-boost-row is-types">${types.map(type => boostTypeChipHtml(1, type)).join("")}</div>`;
-  return `<div class="turnaround-boost-wrap"><div class="turnaround-boost-label" title="Pickaxe Shark's PRNG counter is farm-wide per Gold rock type, not per individual rock — so this predicts only the very next mine of that type, whichever rock you happen to mine first. It doesn't mean every rock of that type will instant-mine. The bonus mine's yield is estimated using the average Gold-per-mine (since its actual amount isn't rolled/stored until it happens) and is already folded into this card's Yield/Gross/Net totals.">⚡ Next ${escapeHtml(typeList)} Mine Instant (Pickaxe Shark)</div>${chipsRow}</div>`;
+  return `<div class="turnaround-boost-wrap"><div class="turnaround-boost-label" title="Pickaxe Shark's PRNG counter is farm-wide per Gold rock type, not per individual rock — so this predicts only the very next mine of that type, whichever rock you happen to mine first. It doesn't mean every rock of that type will instant-mine. The bonus mine's yield is computed from its own predicted roll and is already folded into this card's Yield/Gross/Net totals.">⚡ Pickaxe Shark Proc</div>${chipsRow}</div>`;
 }
 
 export function renderCrimstoneInstantMineBoostHtml(row) {
