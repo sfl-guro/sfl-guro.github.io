@@ -1,6 +1,6 @@
 import {
   renderBeginnerPanel
-} from "./chunk.RBGJUEYV.js";
+} from "./chunk.TOMZAD7E.js";
 import "./chunk.XKJMJZUJ.js";
 import "./chunk.LPEVZJ4B.js";
 import "./chunk.D3PHX6VZ.js";
