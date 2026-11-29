@@ -13,7 +13,7 @@ import {
   prices_exports,
   setAppDarkMode,
   ui_exports
-} from "./chunk.TOMZAD7E.js";
+} from "./chunk.JIL7V3A2.js";
 import {
   KEY_ICON_DATA,
   NAV_ICON_DATA
@@ -43,13 +43,13 @@ var PAGES = [{
   path: "/digging",
   label: "Desert Digging",
   root: "pageDigging",
-  load: () => import("./digging.6NZW6VYW.js")
+  load: () => import("./digging.BIZF6CRF.js")
 }, {
   id: "cavesolver",
   path: "/cave-solver",
   label: "Cave Digging",
   root: "pageCaveSolver",
-  load: () => import("./cavesolver.7OGQAOUG.js")
+  load: () => import("./cavesolver.KTHQY7PA.js")
 }, {
   id: "potionroom",
   path: "/potionroom",
@@ -73,7 +73,7 @@ var PAGES = [{
   path: "/settings",
   label: "Settings",
   root: "pageSettings",
-  load: () => import("./settings.IC5C3C3T.js")
+  load: () => import("./settings.6KP5GALG.js")
 }, {
   id: "nodes",
   path: "/nodes",
@@ -127,7 +127,7 @@ var PAGES = [{
   path: "/auctionresult",
   label: "Auction Result",
   root: "auctionResultPanel",
-  load: () => import("./auctionresult.56KVZONI.js")
+  load: () => import("./auctionresult.U3BX75OL.js")
 }, {
   id: "leaderboard",
   path: "/leaderboard",
@@ -181,13 +181,13 @@ var PAGES = [{
   path: "/experience-calculator",
   label: "Experience Calculator",
   root: "cookingPanel",
-  load: () => import("./experiencecalc.BEDCKBMK.js")
+  load: () => import("./experiencecalc.6OCD3SG2.js")
 }, {
   id: "beginnerguide",
   path: "/beginner-guide",
   label: "Beginner Guide",
   root: "beginnerPanel",
-  load: () => import("./beginnerguide.BWB4SWBO.js")
+  load: () => import("./beginnerguide.EAYRXHNG.js")
 }, {
   id: "fishing",
   path: "/fishing",
@@ -205,7 +205,7 @@ var PAGES = [{
   path: "/resource-calculators",
   label: "Resource Calculators",
   root: "pageResourceCalc",
-  load: () => import("./resourcecalc.OVW25S4U.js")
+  load: () => import("./resourcecalc.WHT3337Z.js")
 }, {
   id: "sflbubbles",
   path: "/sflbubbleschart",
@@ -223,13 +223,13 @@ var PAGES = [{
   path: "/userguide",
   label: "User Guide",
   root: "pageUserGuide",
-  load: () => import("./userguide.R2NQOYMC.js")
+  load: () => import("./userguide.N2QDP2ZQ.js")
 }, {
   id: "profile",
   path: "/profile",
   label: "Profile",
   root: "pageProfile",
-  load: () => import("./profile.HZ3IMDQ7.js")
+  load: () => import("./profile.PKTY43OQ.js")
 }];
 var DEFAULT_PAGE_ID = "growing";
 function pageById(id) {

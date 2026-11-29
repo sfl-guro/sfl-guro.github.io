@@ -31770,7 +31770,8 @@ function farmPanelComputeMushroomCards(json, econFn, now) {
       const lastAt = mNum(isMagic ? state2.magicSpawnedAt : state2.spawnedAt);
       const intervalMs = intervalHours * HOUR_MS2;
       const elapsedSpawns = lastAt ? Math.max(0, Math.floor((nowMs - lastAt) / intervalMs)) : 0;
-      const pending = Math.min(elapsedSpawns, Math.max(0, cap - count));
+      const intervalKnown = !isMagic || Object.prototype.hasOwnProperty.call(MAGIC_RESPAWN_HOURS, String(g && g.island && g.island.type || "basic").toLowerCase());
+      const pending = intervalKnown ? Math.min(elapsedSpawns, Math.max(0, cap - count)) : 0;
       const shownCount = count + pending;
       const nextAt = lastAt ? lastAt + (elapsedSpawns + 1) * intervalMs : 0;
       const remainingSec = nextAt ? Math.max(0, (nextAt - nowMs) / 1e3) : null;
