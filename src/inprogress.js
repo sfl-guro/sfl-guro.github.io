@@ -3237,6 +3237,22 @@ function farmPanelComputeInProgressRaw(json, opts) {
           });
         });
         if (!farmPanelAnimalYieldGroupsByType[type]) farmPanelAnimalYieldGroupsByType[type] = [];
+        let loveNextAt = null, loveStatus = "";
+        const wantsPettingHand = (progress.loveItem || animal.item) === "Petting Hand";
+        if (wantsPettingHand && !sick && asleepAt != null && readyAtMs != null && readyAtMs > now) {
+          const lovesThis = lovedAt != null && lovedAt > asleepAt ? (typeof animal.lovesThisSleep === "number" ? animal.lovesThisSleep : 1) : 0;
+          const third = (readyAtMs - asleepAt) / 3;
+          let nextAt = Math.max(asleepAt + third, (lovedAt || 0) + third);
+          if (lovesThis >= 2) nextAt = Math.max(nextAt, readyAtMs);
+          if (nextAt >= readyAtMs) loveStatus = "none";
+          else if (nextAt <= now) loveStatus = "open";
+          else {
+            loveStatus = "wait";
+            loveNextAt = nextAt;
+          }
+        }
+        const loveClock = loveNextAt != null ? cookingQueueClockText(loveNextAt) : "";
+        const loveCountdown = loveNextAt != null ? farmPanelFormatCountdown((loveNextAt - now) / 1e3) : "";
         const feedLabelUsed = FEED_LABELS[progress.costFeedKey] || progress.costFeedKey;
         const remainingFeedLabel = FEED_LABELS[progress.feedKeyUsed] || progress.feedKeyUsed;
         const feedQtyToNext = remainingFeedQty;
@@ -3266,6 +3282,10 @@ function farmPanelComputeInProgressRaw(json, opts) {
           loveXp: progress.expectedLoveXp,
           loveItem: progress.loveItem || animal.item || "",
           loveSlots: progress.loveSlots,
+          loveNextAt: loveNextAt,
+          loveStatus: loveStatus,
+          loveClock: loveClock,
+          loveCountdown: loveCountdown,
           isReady: ready,
           fedThisCycle: !sick && !ready && !progress.isReadyState && (stateStr === "happy" || stateStr === "sad" || stateStr === "" && (awakeAt != null || asleepAt != null))
         });
@@ -6618,6 +6638,11 @@ function farmPanelRenderAnimalMergedCard(card) {
   const noEtaGrowing = !showCountdown && card.readyCount < card.count && card.noEtaCount > 0;
   const statusLine = noEtaGrowing ? `${baseStatus} <span style="color:var(--ink-soft);">(🤒 ${card.noEtaCount} sick — can't estimate)</span>` : baseStatus;
   const statusFoldHtml = guroStatusFoldHtml("Sleeping", showCountdown ? card.soonestSec : null);
+  const loveGroups = card.animalYieldGroups || [];
+  const loveWaits = loveGroups.filter(g => g.loveStatus === "wait" && g.loveNextAt != null).map(g => (g.loveNextAt - Date.now()) / 1e3).filter(v => v > 0);
+  const loveOpen = loveGroups.some(g => g.loveStatus === "open");
+  const loveSec = loveWaits.length ? Math.min(...loveWaits) : null;
+  const loveFoldHtml = loveOpen ? `<div class="guro-status-fold"><span class="guro-status-label">Petting Hand</span><span class="guro-status-stack"><span class="guro-status-value">Ready now</span></span></div>` : loveSec != null ? `<div class="guro-status-fold"><span class="guro-status-label">Petting Hand</span><span class="guro-status-stack"><span class="guro-status-value farm-countdown" data-base="${loveSec}">${foldClock(loveSec)}</span><span class="guro-status-clock">${foldStamp(Date.now() + loveSec * 1e3)}</span></span></div>` : "";
   const cardNet = card.gross - card.sellFee;
   const isProfit = cardNet >= 0;
   const expandedCls = farmPanelExpandedNames.has(card.searchKey) ? " expanded" : "";
@@ -6646,7 +6671,7 @@ function farmPanelRenderAnimalMergedCard(card) {
   const productDetailRows = card.products.map(p => renderAnimalCardProductDetailRow(getIcon(p.name), p.name, p.totalYield, p.grossRevenue, p.feeAmount)).join("");
   const yieldBoostListHtml = farmPanelRenderAnimalYieldBoostList(card.yieldBoosts, card.productNames, card.products, card.count, card.spiceBuffCards, card.timeBoosts, card.costBoosts, card.cycleTimeSec);
   const animalYieldGroupsHtml = renderAnimalYieldGroupsList(card);
-  return `\n  <div class="card animal-merged-card${isProfit ? " is-profit" : " is-loss"}${expandedCls}" data-search="${card.searchKey}" data-fp-category="animals">\n    <div class="card-toggle">\n      <div class="card-name-row">\n        <span class="card-icon">${animalIcon}</span>\n        <div>\n          <div class="card-name">${escapeHtml(card.typeLabel)}${farmPanelAnimalFeedIconsHtml(card)}</div>\n          <div class="card-type-row">\n            <span class="card-type">${card.count} animal${card.count === 1 ? "" : "s"}</span>\n            ${badgeHtml}\n          </div>\n          <div class="animal-fold-row">${productChipsHtml}</div>${valueBlockHtml}\n        </div>\n      </div>\n      <div class="card-collapsed-profit">\n        <span class="harvest-stack">${dailyBadgeHtml}${statusBadgeHtml}</span>\n        <span class="chev">▾</span>\n      </div>\n      ${statusFoldHtml}\n    </div>\n    <div class="card-details">\n      <div class="animal-detail-grid">\n        ${productDetailRows}\n        <div class="animal-detail-stat"><span class="label">Market Price/Unit</span><span class="value">${fmtAnimalCost(card.avgPricePerUnit)} ${FLOWER_ICON}</span></div>\n        <div class="animal-detail-stat"><span class="label">Market Value</span><span class="value">${fmtAnimal(card.gross)} ${FLOWER_ICON}</span></div>\n        <div class="animal-detail-stat"><span class="label">Tax</span><span class="value">${card.sellFee > 0 ? `-${fmtAnimalCost(card.sellFee)}` : "0"} ${FLOWER_ICON}</span></div>\n      </div>\n      <div class="animal-net-row2">\n        <span class="label">Net</span>\n        <span class="value ${isProfit ? "is-profit" : "is-loss"}">${fmtAnimal(cardNet)} ${FLOWER_ICON}</span>\n      </div>\n      ${farmPanelAnimalFeedPickerHtml(card)}\n      ${animalYieldGroupsHtml}\n      ${yieldBoostListHtml}\n      ${fpLimitedBlockHtml(card)}\n    </div>\n  </div>`;
+  return `\n  <div class="card animal-merged-card${isProfit ? " is-profit" : " is-loss"}${expandedCls}" data-search="${card.searchKey}" data-fp-category="animals">\n    <div class="card-toggle">\n      <div class="card-name-row">\n        <span class="card-icon">${animalIcon}</span>\n        <div>\n          <div class="card-name">${escapeHtml(card.typeLabel)}${farmPanelAnimalFeedIconsHtml(card)}</div>\n          <div class="card-type-row">\n            <span class="card-type">${card.count} animal${card.count === 1 ? "" : "s"}</span>\n            ${badgeHtml}\n          </div>\n          <div class="animal-fold-row">${productChipsHtml}</div>${valueBlockHtml}\n        </div>\n      </div>\n      <div class="card-collapsed-profit">\n        <span class="harvest-stack">${dailyBadgeHtml}${statusBadgeHtml}</span>\n        <span class="chev">▾</span>\n      </div>\n      ${statusFoldHtml}${loveFoldHtml}\n    </div>\n    <div class="card-details">\n      <div class="animal-detail-grid">\n        ${productDetailRows}\n        <div class="animal-detail-stat"><span class="label">Market Price/Unit</span><span class="value">${fmtAnimalCost(card.avgPricePerUnit)} ${FLOWER_ICON}</span></div>\n        <div class="animal-detail-stat"><span class="label">Market Value</span><span class="value">${fmtAnimal(card.gross)} ${FLOWER_ICON}</span></div>\n        <div class="animal-detail-stat"><span class="label">Tax</span><span class="value">${card.sellFee > 0 ? `-${fmtAnimalCost(card.sellFee)}` : "0"} ${FLOWER_ICON}</span></div>\n      </div>\n      <div class="animal-net-row2">\n        <span class="label">Net</span>\n        <span class="value ${isProfit ? "is-profit" : "is-loss"}">${fmtAnimal(cardNet)} ${FLOWER_ICON}</span>\n      </div>\n      ${farmPanelAnimalFeedPickerHtml(card)}\n      ${animalYieldGroupsHtml}\n      ${yieldBoostListHtml}\n      ${fpLimitedBlockHtml(card)}\n    </div>\n  </div>`;
 }
 
 function farmPanelRenderHoneyCard(row) {
