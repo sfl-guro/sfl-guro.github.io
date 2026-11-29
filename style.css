@@ -1222,7 +1222,8 @@ body.app-dark .gunter-mid-stat.is-total-stat .gunter-mid-stat-value{ color:#d8dc
   .boost-applied-row.is-free{ background:#ff2f92; color:#fff; }
   .boost-applied-row.is-free b{ color:#fff; }
   .boost-total-value{ font-size:calc(12.5px * var(--fs-desk,1)); font-weight:800; }
-  .boost-mult-note{ font-size:calc(8px * var(--fs-desk,1)); font-weight:600; opacity:0.75; }
+  .boost-mult-note{ font-size:calc(11px * var(--fs-desk,1)); font-weight:600; opacity:0.9; }
+  .boost-proc-note{ font-size:calc(11px * var(--fs-desk,1)); font-weight:800; opacity:1; }
   .boost-applied-row.oil-node-row{ display:block; width:100%; }
   .oil-node-header{ display:flex; align-items:center; gap:4px; margin-bottom:2px; }
   .oil-node-detail{ display:flex; align-items:center; gap:6px; }

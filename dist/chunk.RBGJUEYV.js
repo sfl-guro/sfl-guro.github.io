@@ -16284,7 +16284,7 @@ function boostTypeShortName(type) {
   return m[0].split(/\s+/).map((w) => w[0].toUpperCase()).join("");
 }
 function boostTypeChipHtml(count, type) {
-  return `<span class="turnaround-boost-chip">+${count}${getIcon(type)}${escapeHtml(boostTypeShortName(type))}</span>`;
+  return `<span class="turnaround-boost-chip">x${count}${getIcon(type)}${escapeHtml(boostTypeShortName(type))}</span>`;
 }
 function renderSeaBlessedBoostHtml(row3) {
   const chain = row3.seaBlessedChain;
@@ -16311,14 +16311,13 @@ function renderTurnaroundBoostHtml(row3) {
   const types = Object.keys(counts);
   if (!types.length) return "";
   const chipsRow = `<div class="turnaround-boost-row is-types">${types.map((type) => boostTypeChipHtml(counts[type], type)).join("")}</div>`;
-  return `<div class="turnaround-boost-wrap"><div class="turnaround-boost-label" title="Turnaround's PRNG counter is farm-wide per tree type, not per individual tree \u2014 so this predicts only the very next chop(s) of that type, whichever tree(s) you happen to chop first. It doesn't mean every tree of that type will regrow.">\u26A1 Turn Around Boost</div>${chipsRow}</div>`;
+  return `<div class="turnaround-boost-wrap"><div class="turnaround-boost-label" title="Turnaround's PRNG counter is farm-wide per tree type, not per individual tree \u2014 so this predicts only the very next chop(s) of that type, whichever tree(s) you happen to chop first. It doesn't mean every tree of that type will regrow.">\u26A1 Turn Around Proc</div>${chipsRow}</div>`;
 }
 function renderGoldInstantMineBoostHtml(row3) {
   const types = row3.goldInstantMineTypesPredicted;
   if (!types || !types.length) return "";
-  const typeList = types.join(", ");
   const chipsRow = `<div class="turnaround-boost-row is-types">${types.map((type) => boostTypeChipHtml(1, type)).join("")}</div>`;
-  return `<div class="turnaround-boost-wrap"><div class="turnaround-boost-label" title="Pickaxe Shark's PRNG counter is farm-wide per Gold rock type, not per individual rock \u2014 so this predicts only the very next mine of that type, whichever rock you happen to mine first. It doesn't mean every rock of that type will instant-mine. The bonus mine's yield is estimated using the average Gold-per-mine (since its actual amount isn't rolled/stored until it happens) and is already folded into this card's Yield/Gross/Net totals.">\u26A1 Next ${escapeHtml(typeList)} Mine Instant (Pickaxe Shark)</div>${chipsRow}</div>`;
+  return `<div class="turnaround-boost-wrap"><div class="turnaround-boost-label" title="Pickaxe Shark's PRNG counter is farm-wide per Gold rock type, not per individual rock \u2014 so this predicts only the very next mine of that type, whichever rock you happen to mine first. It doesn't mean every rock of that type will instant-mine. The bonus mine's yield is computed from its own predicted roll and is already folded into this card's Yield/Gross/Net totals.">\u26A1 Pickaxe Shark Proc</div>${chipsRow}</div>`;
 }
 function renderCrimstoneInstantMineBoostHtml(row3) {
   if (!row3.crimstoneInstantMinePredicted) return "";
@@ -33107,12 +33106,38 @@ function farmPanelBoostNameById(id) {
 }
 function farmPanelMakeGainRecorder(rec) {
   const gains = rec ? /* @__PURE__ */ new Map() : null;
+  const meta = rec ? /* @__PURE__ */ new Map() : null;
   return {
-    note: (name, delta) => {
-      if (gains && delta) gains.set(name, (gains.get(name) || 0) + delta);
+    note: (name, delta, unit, kind) => {
+      if (!gains || !delta) return;
+      gains.set(name, (gains.get(name) || 0) + delta);
+      const m = meta.get(name) || meta.set(name, {
+        kind: kind || "+",
+        unit: unit != null ? unit : delta,
+        apps: 0,
+        gain: 0
+      }).get(name);
+      m.apps += 1;
+      m.gain += delta;
     },
     flush: (scale) => {
-      if (gains) gains.forEach((delta, name) => rec.set(name, (rec.get(name) || 0) + delta * scale));
+      if (!gains) return;
+      gains.forEach((delta, name) => rec.set(name, (rec.get(name) || 0) + delta * scale));
+      if (!rec.meta) rec.meta = /* @__PURE__ */ new Map();
+      meta.forEach((m, name) => {
+        const cur = rec.meta.get(name) || rec.meta.set(name, {
+          kind: m.kind,
+          unit: m.unit,
+          apps: 0,
+          gain: 0,
+          eff: 0,
+          scaled: {}
+        }).get(name);
+        cur.apps += m.apps;
+        cur.gain += m.gain;
+        cur.eff += m.gain * scale;
+        if (scale > 1) cur.scaled[scale] = (cur.scaled[scale] || 0) + m.apps;
+      });
     }
   };
 }
@@ -33149,11 +33174,14 @@ function farmPanelGenericBoostEntry(b, multDelta, totalMult) {
   };
 }
 function farmPanelGainsToBoosts(rec) {
-  return Array.from(rec.entries()).filter(([, amt]) => amt > 1e-9).map(([name, amt]) => ({
-    name,
-    amount: amt,
-    valueText: `+${fmt(amt)} yield`
-  }));
+  return Array.from(rec.entries()).filter(([, amt]) => amt > 1e-9).map(([name, amt]) => {
+    return {
+      name,
+      amount: amt,
+      meta: rec.meta && rec.meta.get(name) || null,
+      valueText: `+${fmt(amt)} yield`
+    };
+  });
 }
 function farmPanelComputeExactWoodYieldForNode(node, treeType, critRolls, rec) {
   if (!critRolls) return null;
@@ -33162,7 +33190,7 @@ function farmPanelComputeExactWoodYieldForNode(node, treeType, critRolls, rec) {
   const mulStep = (name, m) => {
     const before = amount;
     amount *= m;
-    R.note(name, amount - before);
+    R.note(name, amount - before, m, "\xD7");
   };
   const addStep = (name, v) => {
     amount += v;
@@ -34913,7 +34941,8 @@ function farmPanelComputeInProgressRaw(json, opts) {
       const turnaroundBonusEstimate = turnaroundPredicted ? woodChainForNode.slice(1).reduce((sum, roll) => sum + farmPanelComputeExactWoodYieldForNode(node, treeType, roll), 0) : null;
       const turnaroundChainLength = woodChainForNode ? woodChainForNode.length : null;
       const goldInstantMinePredicted = goldRockName ? Boolean(goldChainForNode && goldChainForNode.length > 1) : null;
-      const goldInstantMineBonusEstimate = goldInstantMinePredicted ? goldChainForNode.slice(1).reduce((sum, roll) => sum + farmPanelComputeExactGoldYieldForNode(json, node, goldRockName, roll, predictedMineAt), 0) : null;
+      const goldInstantMineBonusAmounts = goldInstantMinePredicted ? goldChainForNode.slice(1).map((roll) => farmPanelComputeExactGoldYieldForNode(json, node, goldRockName, roll, predictedMineAt)).filter((v) => typeof v === "number") : null;
+      const goldInstantMineBonusEstimate = goldInstantMinePredicted ? goldInstantMineBonusAmounts.reduce((sum, v) => sum + v, 0) : null;
       const goldInstantMineChainLength = goldChainForNode ? goldChainForNode.length : null;
       const crimstoneInstantMinePredicted = resourceName === "Crimstone" ? Boolean(crimstoneChainForNode && crimstoneChainForNode.length > 1) : null;
       let crimstoneInstantMineBonusEstimate = null;
@@ -34949,6 +34978,7 @@ function farmPanelComputeInProgressRaw(json, opts) {
           goldRockName,
           goldInstantMinePredicted,
           goldInstantMineBonusEstimate,
+          goldInstantMineBonusAmounts,
           goldInstantMineChainLength,
           crimstoneInstantMinePredicted,
           crimstoneInstantMineBonusEstimate,
@@ -34983,6 +35013,7 @@ function farmPanelComputeInProgressRaw(json, opts) {
         goldRockName,
         goldInstantMinePredicted,
         goldInstantMineBonusEstimate,
+        goldInstantMineBonusAmounts,
         goldInstantMineChainLength,
         crimstoneInstantMinePredicted,
         crimstoneInstantMineBonusEstimate,
@@ -36368,11 +36399,13 @@ function farmPanelBuildCookingBuildingCard(building, instances, farmActivity, g)
   }, null);
   let totalCostFlower = 0;
   const yieldBoostTotals = /* @__PURE__ */ new Map();
+  const yieldNotes = farmPanelNoteTracker();
   const timeBoostSeen = /* @__PURE__ */ new Map();
   allSlots.forEach((s) => {
     totalCostFlower += cookingSlotIngredientCostFlower(building, s.name, s.doubleNomLevel);
     (s.boostsUsed || []).forEach((b) => {
       yieldBoostTotals.set(b.name, (yieldBoostTotals.get(b.name) || 0) + b.amount);
+      yieldNotes.add(b.name, "+", b.amount);
     });
     cookingComputeTimeBoostRows(building, s.name, s.oilAtSlot).forEach((b) => {
       if (!timeBoostSeen.has(b.name)) timeBoostSeen.set(b.name, b);
@@ -36401,7 +36434,8 @@ function farmPanelBuildCookingBuildingCard(building, instances, farmActivity, g)
     totalCostFlower,
     yieldBoostTotals: Array.from(yieldBoostTotals.entries()).map(([name, total]) => ({
       name,
-      total
+      total,
+      applied: farmPanelCollapseNoteGroups(yieldNotes.list(name), total, 0)
     })),
     timeBoosts: Array.from(timeBoostSeen.values()),
     productGroups,
@@ -36469,7 +36503,11 @@ function farmPanelBuildFishMarketCard(g, instances, farmActivity) {
     return min == null ? sec : Math.min(min, sec);
   }, null);
   const yieldBoostTotals = /* @__PURE__ */ new Map();
-  resolvedSlots.forEach((s) => (s.boostsUsed || []).forEach((b) => yieldBoostTotals.set(b.name, (yieldBoostTotals.get(b.name) || 0) + b.amount)));
+  const yieldNotes = farmPanelNoteTracker();
+  resolvedSlots.forEach((s) => (s.boostsUsed || []).forEach((b) => {
+    yieldBoostTotals.set(b.name, (yieldBoostTotals.get(b.name) || 0) + b.amount);
+    yieldNotes.add(b.name, "+", b.amount);
+  }));
   const timeBoosts = bubbleAuraActive ? [{
     name: "Bubble Aura",
     kind: "oil",
@@ -36503,7 +36541,8 @@ function farmPanelBuildFishMarketCard(g, instances, farmActivity) {
     totalCostFlower,
     yieldBoostTotals: Array.from(yieldBoostTotals.entries()).map(([name, total]) => ({
       name,
-      total
+      total,
+      applied: farmPanelCollapseNoteGroups(yieldNotes.list(name), total, 0)
     })),
     timeBoosts,
     productGroups,
@@ -36675,6 +36714,7 @@ function farmPanelBuildFermentationCard(agingShed, farmActivity) {
   const bacalhauLevel = cookingSkillRankValue("skill_bacalhau");
   const counters = {};
   const yieldBoostTotals = /* @__PURE__ */ new Map();
+  const yieldNotes = farmPanelNoteTracker();
   const slots = jobs.map((job) => {
     const resolved = fermentationResolveRecipe(job.recipe);
     if (!resolved) return null;
@@ -36698,6 +36738,7 @@ function farmPanelBuildFermentationCard(agingShed, farmActivity) {
       });
       if (hit) {
         yieldBoostTotals.set("Astrolabe", (yieldBoostTotals.get("Astrolabe") || 0) + amount);
+        yieldNotes.add("Astrolabe", "\xD7", 2);
         amount *= 2;
       }
     }
@@ -36705,6 +36746,7 @@ function farmPanelBuildFermentationCard(agingShed, farmActivity) {
     if (isBait && bacalhauLevel) {
       amount += bacalhauLevel;
       yieldBoostTotals.set("Bacalhau", (yieldBoostTotals.get("Bacalhau") || 0) + bacalhauLevel);
+      yieldNotes.add("Bacalhau", "+", bacalhauLevel);
     }
     counters[outputName] = counter + amount;
     let costFlower = 0;
@@ -36779,7 +36821,8 @@ function farmPanelBuildFermentationCard(agingShed, farmActivity) {
     totalCostFlower,
     yieldBoostTotals: Array.from(yieldBoostTotals.entries()).map(([name, total]) => ({
       name,
-      total
+      total,
+      applied: farmPanelCollapseNoteGroups(yieldNotes.list(name), total, 0)
     })),
     chanceBoosts,
     timeBoosts: [],
@@ -36800,6 +36843,7 @@ function farmPanelBuildSpiceCard(agingShed, farmActivity) {
   const onesieOn = isBoostActive("salt_bottle_onesie");
   const counters = {};
   const yieldBoostTotals = /* @__PURE__ */ new Map();
+  const yieldNotes = farmPanelNoteTracker();
   const slots = jobs.map((job) => {
     const rec = SPICE_STATIC_RECIPES[job.recipe];
     if (!rec) return null;
@@ -36823,6 +36867,7 @@ function farmPanelBuildSpiceCard(agingShed, farmActivity) {
       });
       if (hit) {
         yieldBoostTotals.set("Astrolabe", (yieldBoostTotals.get("Astrolabe") || 0) + amount);
+        yieldNotes.add("Astrolabe", "\xD7", 2);
         amount *= 2;
       }
     }
@@ -36837,11 +36882,13 @@ function farmPanelBuildSpiceCard(agingShed, farmActivity) {
       if (hit) {
         amount += 1;
         yieldBoostTotals.set("Refiner", (yieldBoostTotals.get("Refiner") || 0) + 1);
+        yieldNotes.add("Refiner", "+", 1);
       }
     }
     if (onesieOn) {
       amount += 1;
       yieldBoostTotals.set("Salt Bottle Onesie", (yieldBoostTotals.get("Salt Bottle Onesie") || 0) + 1);
+      yieldNotes.add("Salt Bottle Onesie", "+", 1);
     }
     counters[job.recipe] = counter + 1;
     let costFlower = 0;
@@ -36903,7 +36950,8 @@ function farmPanelBuildSpiceCard(agingShed, farmActivity) {
     totalCostFlower,
     yieldBoostTotals: Array.from(yieldBoostTotals.entries()).map(([name, total]) => ({
       name,
-      total
+      total,
+      applied: farmPanelCollapseNoteGroups(yieldNotes.list(name), total, 0)
     })),
     chanceBoosts,
     timeBoosts: [],
@@ -36935,28 +36983,28 @@ function farmPanelComposterBoostParts(fig, count) {
     if (b.fertMult) {
       fertParts.push({
         name: b.name,
-        note: `\xD7${b.fertMult} base`,
+        note: `\xD7${b.fertMult} x${count}`,
         total: base.output * (b.fertMult - 1) * count
       });
     }
     if (b.fertAdd) {
       fertParts.push({
         name: b.name,
-        note: null,
+        note: `+${Math.round(b.fertAdd * 1e6) / 1e6} x${count}`,
         total: b.fertAdd * count
       });
     }
     if (b.wormBaseMult) {
       wormParts.push({
         name: b.name,
-        note: `\xD7${b.wormBaseMult} base`,
+        note: `\xD7${b.wormBaseMult} x${count}`,
         total: null
       });
     }
     if (b.wormAdd) {
       wormParts.push({
         name: b.name,
-        note: null,
+        note: `+${Math.round(b.wormAdd * 1e6) / 1e6} x${count}`,
         total: b.wormAdd * count
       });
     }
@@ -37320,6 +37368,7 @@ function farmPanelComputeInProgressOnce(json) {
     const turnaroundBonusYieldEstimate = g.nodes.reduce((sum, n) => sum + (typeof n.turnaroundBonusEstimate === "number" ? n.turnaroundBonusEstimate : 0), 0);
     const seaBlessedChainInfo = g.name === "Salt" ? g.nodes.map((n) => n.seaBlessedChain).find(Boolean) || null : null;
     const goldInstantMineTypesPredicted = [...new Set(g.nodes.filter((n) => n.goldInstantMinePredicted === true).map((n) => n.goldRockName))];
+    const goldInstantMineBonusAmountList = g.nodes.reduce((list, n) => Array.isArray(n.goldInstantMineBonusAmounts) ? list.concat(n.goldInstantMineBonusAmounts) : list, []);
     const goldInstantMineBonusYieldEstimate = g.nodes.reduce((sum, n) => sum + (typeof n.goldInstantMineBonusEstimate === "number" ? n.goldInstantMineBonusEstimate : 0), 0);
     const crimstoneInstantMinePredicted = g.nodes.some((n) => n.crimstoneInstantMinePredicted === true);
     const crimstoneInstantMineBonusYieldEstimate = g.nodes.reduce((sum, n) => sum + (typeof n.crimstoneInstantMineBonusEstimate === "number" ? n.crimstoneInstantMineBonusEstimate : 0), 0);
@@ -37419,13 +37468,53 @@ function farmPanelComputeInProgressOnce(json) {
       (n.exactBoosts || []).forEach((b) => {
         const amt = typeof b.amount === "number" ? b.amount : parseYieldBoostAmount(b.valueText);
         if (!amt) return;
-        if (!exactBoostTotalsSeen.has(b.name)) exactBoostTotalsSeen.set(b.name, 0);
-        exactBoostTotalsSeen.set(b.name, exactBoostTotalsSeen.get(b.name) + amt);
+        if (!exactBoostTotalsSeen.has(b.name)) exactBoostTotalsSeen.set(b.name, {
+          total: 0,
+          amounts: /* @__PURE__ */ new Map(),
+          mults: /* @__PURE__ */ new Map(),
+          metaGroups: /* @__PURE__ */ new Map()
+        });
+        const seenEntry = exactBoostTotalsSeen.get(b.name);
+        seenEntry.total += amt;
+        const textMult = typeof b.valueText === "string" ? /^×\s*(\d+(?:\.\d+)?)/.exec(b.valueText) : null;
+        const multValue = textMult ? parseFloat(textMult[1]) : null;
+        if (b.meta) {
+          const metaUnit = Math.round(b.meta.unit * 1e6) / 1e6;
+          const metaKey = b.meta.kind + metaUnit;
+          const mg = seenEntry.metaGroups.get(metaKey) || seenEntry.metaGroups.set(metaKey, {
+            kind: b.meta.kind,
+            value: metaUnit,
+            count: 0,
+            gain: 0,
+            eff: 0,
+            scaled: {}
+          }).get(metaKey);
+          mg.count += b.meta.apps;
+          mg.gain += b.meta.gain;
+          mg.eff += b.meta.eff;
+          Object.keys(b.meta.scaled || {}).forEach((k) => {
+            mg.scaled[k] = (mg.scaled[k] || 0) + b.meta.scaled[k];
+          });
+        } else if (multValue) {
+          const multKey = Math.round(multValue * 1e6) / 1e6;
+          seenEntry.mults.set(multKey, (seenEntry.mults.get(multKey) || 0) + (b.applied > 0 ? b.applied : 1));
+        }
+        const amtKey = Math.round(amt * 1e6) / 1e6;
+        seenEntry.amounts.set(amtKey, (seenEntry.amounts.get(amtKey) || 0) + 1);
       });
     });
-    const exactBoostTotals = Array.from(exactBoostTotalsSeen.entries()).map(([name, total]) => ({
+    const exactBoostTotals = Array.from(exactBoostTotalsSeen.entries()).map(([name, entry]) => ({
       name,
-      total
+      total: entry.total,
+      amounts: entry.metaGroups.size ? Array.from(entry.metaGroups.values()) : entry.mults.size ? Array.from(entry.mults.entries()).map(([value, count2]) => ({
+        kind: "\xD7",
+        value,
+        count: count2
+      })) : Array.from(entry.amounts.entries()).map(([value, count2]) => ({
+        kind: "+",
+        value,
+        count: count2
+      }))
     }));
     const exactTimeBoostsSeen = /* @__PURE__ */ new Map();
     g.nodes.forEach((n) => {
@@ -37538,6 +37627,7 @@ function farmPanelComputeInProgressOnce(json) {
       honeyMaxPerFill,
       goldInstantMineTypesPredicted,
       goldInstantMineBonusYieldEstimate,
+      goldInstantMineBonusAmountList,
       crimstoneInstantMinePredicted,
       crimstoneInstantMineBonusYieldEstimate,
       baseTotalYield,
@@ -37813,6 +37903,7 @@ function farmPanelCropMachinePackYield(g, pack, startCounter, atTime, farmId) {
     seeds,
     crits: {},
     gains: null,
+    gainNotes: null,
     exact: true
   };
   const fid = Number.isFinite(Number(farmId)) && Number(farmId) > 0 ? Number(farmId) : null;
@@ -37820,6 +37911,7 @@ function farmPanelCropMachinePackYield(g, pack, startCounter, atTime, farmId) {
   const crits = {};
   const cache = {};
   const gains = {};
+  const gainNotes = {};
   let total = 0;
   for (let i = 0; i < seeds; i++) {
     const fired = {};
@@ -37846,16 +37938,31 @@ function farmPanelCropMachinePackYield(g, pack, startCounter, atTime, farmId) {
       }));
       v = {
         amount: r.amount,
-        gains: (r.boosts || []).filter((b) => !(b.timeMult && b.timeMult !== 1)).map((b) => ({
-          name: b.name,
-          value: typeof b.amount === "number" ? b.amount : parseYieldBoostAmount(b.valueText)
-        })).filter((b) => b.value > 1e-9)
+        gains: (r.boosts || []).filter((b) => !(b.timeMult && b.timeMult !== 1)).map((b) => {
+          const textMult = typeof b.valueText === "string" ? /^×\s*(\d+(?:\.\d+)?)/.exec(b.valueText) : null;
+          const value = typeof b.amount === "number" ? b.amount : parseYieldBoostAmount(b.valueText);
+          return {
+            name: b.name,
+            value,
+            kind: textMult ? "\xD7" : "+",
+            unit: textMult ? parseFloat(textMult[1]) : value
+          };
+        }).filter((b) => b.value > 1e-9)
       };
       cache[key] = v;
     }
     total += v.amount;
     v.gains.forEach((b) => {
       gains[b.name] = (gains[b.name] || 0) + b.value;
+      const unit = Math.round(b.unit * 1e6) / 1e6;
+      const noteKey = b.kind + unit;
+      const byName = gainNotes[b.name] || (gainNotes[b.name] = {});
+      if (byName[noteKey]) byName[noteKey].count += 1;
+      else byName[noteKey] = {
+        kind: b.kind,
+        value: unit,
+        count: 1
+      };
     });
   }
   return {
@@ -37863,6 +37970,7 @@ function farmPanelCropMachinePackYield(g, pack, startCounter, atTime, farmId) {
     seeds,
     crits,
     gains,
+    gainNotes,
     exact: !info.unresolved
   };
 }
@@ -37948,6 +38056,7 @@ function farmPanelComputeCropMachineCards(json) {
           readyPacks: 0,
           crits: {},
           gains: {},
+          gainNotes: {},
           gainsExact: true,
           exact: true,
           startCounter: p.startCounter
@@ -37966,6 +38075,18 @@ function farmPanelComputeCropMachineCards(json) {
           grp.gains[k] = (grp.gains[k] || 0) + p.yield.gains[k];
         });
         else grp.gainsExact = false;
+        if (p.yield.gainNotes) Object.keys(p.yield.gainNotes).forEach((k) => {
+          const byName = grp.gainNotes[k] || (grp.gainNotes[k] = {});
+          Object.keys(p.yield.gainNotes[k]).forEach((nk) => {
+            const item = p.yield.gainNotes[k][nk];
+            if (byName[nk]) byName[nk].count += item.count;
+            else byName[nk] = {
+              kind: item.kind,
+              value: item.value,
+              count: item.count
+            };
+          });
+        });
         if (!p.yield.exact) grp.exact = false;
         grp.startCounter = Math.min(grp.startCounter, p.startCounter);
       });
@@ -38042,7 +38163,9 @@ function farmPanelCropMachineBoostHtml(row3) {
     const cropIcon = getIcon(c.name);
     if (c.gainsExact && c.gains) {
       Object.keys(c.gains).filter((name) => c.gains[name] > 1e-9).sort((a, b) => c.gains[b] - c.gains[a]).forEach((name) => {
-        rows.push(`<div class="boost-applied-row is-yield">${getBoostIcon(name)}<b>${escapeHtml(name)}</b> <span class="boost-total-value">+${fmt(c.gains[name])}</span>${cropIcon}</div>`);
+        const noteGroups = farmPanelCollapseNoteGroups(Object.values((c.gainNotes || {})[name] || {}).sort((x, y) => y.count - x.count), c.gains[name], 0);
+        const appliedNote = noteGroups.length ? ` <span class="boost-proc-note">(${noteGroups.map((a) => `${a.kind}${a.value} x${a.count}`).join(", ")})</span>` : "";
+        rows.push(`<div class="boost-applied-row is-yield">${getBoostIcon(name)}<b>${escapeHtml(name)}</b> <span class="boost-total-value">+${fmt(c.gains[name])}</span>${cropIcon}${appliedNote}</div>`);
       });
       (c.boosts || []).filter((b) => b.timeMult && b.timeMult !== 1 && !(c.gains[b.name] > 1e-9)).forEach((b) => {
         rows.push(`<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">${escapeHtml(b.valueText || "")}</span></div>`);
@@ -38224,10 +38347,12 @@ function farmPanelRenderAnimalYieldBoostList(boosts, productNames, products, fal
       (products || []).forEach((p, idx) => {
         const pname = productNames && productNames[idx] ? productNames[idx] : p.name;
         const picon = getIcon(pname);
-        const totalAdd = b.yieldAddAll * countForProduct(pname);
+        const appliedCount = countForProduct(pname);
+        const totalAdd = b.yieldAddAll * appliedCount;
+        const appliedNote = appliedCount > 0 ? ` <span class="boost-proc-note">(+${Math.round(b.yieldAddAll * 1e6) / 1e6} x${appliedCount})</span>` : "";
         yieldEntries.push({
           productIndex: idx,
-          html: `<div class="boost-applied-row is-yield">${boostIcon}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">+${fmtAnimal(totalAdd)}</span>${picon}</div>`
+          html: `<div class="boost-applied-row is-yield">${boostIcon}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">+${fmtAnimal(totalAdd)}</span>${picon}${appliedNote}</div>`
         });
       });
       return;
@@ -38236,10 +38361,12 @@ function farmPanelRenderAnimalYieldBoostList(boosts, productNames, products, fal
       const pIndex = b.productIndex != null ? b.productIndex : 999;
       const pname = productNames && productNames[pIndex] ? productNames[pIndex] : "";
       const picon = pname ? getIcon(pname) : "";
-      const totalAdd = b.yieldAdd * countForProduct(pname);
+      const appliedCount = countForProduct(pname);
+      const totalAdd = b.yieldAdd * appliedCount;
+      const appliedNote = appliedCount > 0 ? ` <span class="boost-proc-note">(+${Math.round(b.yieldAdd * 1e6) / 1e6} x${appliedCount})</span>` : "";
       yieldEntries.push({
         productIndex: pIndex,
-        html: `<div class="boost-applied-row is-yield">${boostIcon}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">+${fmtAnimal(totalAdd)}</span>${picon}</div>`
+        html: `<div class="boost-applied-row is-yield">${boostIcon}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">+${fmtAnimal(totalAdd)}</span>${picon}${appliedNote}</div>`
       });
     }
   });
@@ -38269,6 +38396,65 @@ function farmPanelRenderAnimalYieldBoostList(boosts, productNames, products, fal
   const sectionsHtml = sections.map(([label, parts]) => `<div class="lib-section-title" style="margin-top:10px;">${label}</div>${parts.join("")}`).join("");
   return `<div class="section-badge is-boost-label">\u26A1 Applied Boost</div>${sectionsHtml}`;
 }
+function farmPanelCollapseBoostNotes(row3, name, total, groups, itemTier) {
+  const source = (row3.activeBoosts || []).find((b) => b.name === name);
+  const unit = source ? getEffectiveYieldAdd(source, itemTier, row3.name) || source.harvestAdd || source.flowerExtraFlat || 0 : 0;
+  return farmPanelCollapseNoteGroups(groups, total, unit);
+}
+function farmPanelNoteTracker() {
+  const byName = /* @__PURE__ */ new Map();
+  return {
+    add: (name, kind, value) => {
+      const unit = Math.round(value * 1e6) / 1e6;
+      const groups = byName.get(name) || byName.set(name, /* @__PURE__ */ new Map()).get(name);
+      const key = kind + unit;
+      const prev = groups.get(key);
+      if (prev) prev.count += 1;
+      else groups.set(key, {
+        kind,
+        value: unit,
+        count: 1
+      });
+    },
+    list: (name) => Array.from((byName.get(name) || /* @__PURE__ */ new Map()).values()).sort((x, y) => y.count - x.count)
+  };
+}
+function farmPanelNoteGroupText(a) {
+  const scaledKeys = a.scaled ? Object.keys(a.scaled) : [];
+  if (!scaledKeys.length) return `${a.kind}${a.value} x${a.count}`;
+  if (a.kind === "\xD7") {
+    const each = a.count > 0 ? a.gain / a.count : 0;
+    const times = each > 0 ? a.eff / each : 0;
+    if (each > 0 && Math.abs(times - Math.round(times)) < 1e-6) return `\xD7${a.value} x${a.count} = +${Math.round(each * 1e6) / 1e6} x${Math.round(times)}`;
+    return `\xD7${a.value} x${a.count}`;
+  }
+  const effective = scaledKeys.reduce((sum, k) => sum + a.scaled[k] * (Number(k) - 1), a.count);
+  return `+${a.value} x${Math.round(effective * 1e6) / 1e6}`;
+}
+function farmPanelNoteTitle(a) {
+  const scaledKeys = a.scaled ? Object.keys(a.scaled) : [];
+  return scaledKeys.length ? `${a.count} applications, ${scaledKeys.map((k) => `${a.scaled[k]} on x${k} nodes`).join(", ")}` : "";
+}
+function farmPanelNoteText(groups) {
+  const titleText = groups ? groups.map(farmPanelNoteTitle).filter(Boolean).join("; ") : "";
+  return groups && groups.length ? ` <span class="boost-proc-note"${titleText ? ` title="${escapeHtml(titleText)}"` : ""}>(${groups.map((a) => farmPanelNoteGroupText(a)).join(", ")})</span>` : "";
+}
+function farmPanelCollapseNoteGroups(groups, total, unit) {
+  if (!groups.length || groups.some((g) => g.kind !== "+" || g.scaled)) return groups;
+  const isWhole = (r) => r >= 1 - 1e-6 && Math.abs(r - Math.round(r)) < 1e-6;
+  if (unit > 0 && isWhole(total / unit)) return [{
+    kind: "+",
+    value: Math.round(unit * 1e6) / 1e6,
+    count: Math.round(total / unit)
+  }];
+  const smallest = Math.min(...groups.map((g) => g.value));
+  if (smallest > 0 && groups.every((g) => isWhole(g.value / smallest))) return [{
+    kind: "+",
+    value: smallest,
+    count: Math.round(total / smallest)
+  }];
+  return groups;
+}
 function farmPanelComputeNodeYieldBoostSummary(row3) {
   const rawCount = row3.count || 0;
   const exactCount = row3.boostTrackedCount || 0;
@@ -38276,34 +38462,67 @@ function farmPanelComputeNodeYieldBoostSummary(row3) {
   const estimateCount = exactCount > 0 ? fallbackCount : row3.displayNodeCount || rawCount;
   const itemTier = (BASE_CROPS[row3.name] || {}).tier;
   const totals = /* @__PURE__ */ new Map();
-  const add = (name, amount) => {
+  const notes = /* @__PURE__ */ new Map();
+  const add = (name, amount, applied) => {
     if (!amount) return;
     totals.set(name, (totals.get(name) || 0) + amount);
+    (applied || []).forEach((a) => {
+      if (!(a.count > 0)) return;
+      if (!notes.has(name)) notes.set(name, /* @__PURE__ */ new Map());
+      const byKey = notes.get(name);
+      const key = a.kind + Math.round(a.value * 1e6) / 1e6;
+      const prev = byKey.get(key);
+      if (prev) {
+        prev.count += a.count;
+        prev.gain = (prev.gain || 0) + (a.gain || 0);
+        prev.eff = (prev.eff || 0) + (a.eff || 0);
+        Object.keys(a.scaled || {}).forEach((k) => {
+          prev.scaled = prev.scaled || {};
+          prev.scaled[k] = (prev.scaled[k] || 0) + a.scaled[k];
+        });
+      } else byKey.set(key, {
+        kind: a.kind,
+        value: Math.round(a.value * 1e6) / 1e6,
+        count: a.count,
+        gain: a.gain || 0,
+        eff: a.eff || 0,
+        scaled: a.scaled ? Object.assign({}, a.scaled) : null
+      });
+    });
   };
   if (estimateCount > 0) {
     const fallbackFraction = rawCount > 0 ? estimateCount / rawCount : 1;
     (row3.activeBoosts || []).forEach((b) => {
       const yieldAdd = getEffectiveYieldAdd(b, itemTier, row3.name);
-      if (yieldAdd) add(b.name, yieldAdd * estimateCount);
-      if (b.yieldMult) add(b.name, (row3.totalYield || 0) * fallbackFraction * (b.yieldMult - 1) / b.yieldMult);
-      if (b.yieldMultAll) add(b.name, (row3.totalYield || 0) * fallbackFraction * (b.yieldMultAll - 1) / b.yieldMultAll);
-      if (b.harvestAdd) add(b.name, b.harvestAdd * estimateCount);
-      if (b.flowerExtraFlat) add(b.name, b.flowerExtraFlat * estimateCount);
+      if (yieldAdd) add(b.name, yieldAdd * estimateCount, [{ kind: "+", value: yieldAdd, count: estimateCount }]);
+      if (b.yieldMult) add(b.name, (row3.totalYield || 0) * fallbackFraction * (b.yieldMult - 1) / b.yieldMult, [{ kind: "\xD7", value: b.yieldMult, count: estimateCount }]);
+      if (b.yieldMultAll) add(b.name, (row3.totalYield || 0) * fallbackFraction * (b.yieldMultAll - 1) / b.yieldMultAll, [{ kind: "\xD7", value: b.yieldMultAll, count: estimateCount }]);
+      if (b.harvestAdd) add(b.name, b.harvestAdd * estimateCount, [{ kind: "+", value: b.harvestAdd, count: estimateCount }]);
+      if (b.flowerExtraFlat) add(b.name, b.flowerExtraFlat * estimateCount, [{ kind: "+", value: b.flowerExtraFlat, count: estimateCount }]);
     });
   }
-  (row3.exactBoostTotals || []).forEach((eb) => add(eb.name, eb.total));
-  if (row3.name === "Gold" && row3.goldInstantMineBonusYieldEstimate > 0) add("Pickaxe Shark", row3.goldInstantMineBonusYieldEstimate);
-  return Array.from(totals.entries()).filter(([, total]) => total > 1e-9).map(([name, total]) => ({
-    name,
-    total
-  }));
+  (row3.exactBoostTotals || []).forEach((eb) => add(eb.name, eb.total, eb.amounts));
+  if (row3.name === "Gold" && row3.goldInstantMineBonusYieldEstimate > 0) add("Pickaxe Shark", row3.goldInstantMineBonusYieldEstimate, (row3.goldInstantMineBonusAmountList || []).map((v) => ({
+    kind: "+",
+    value: v,
+    count: 1
+  })));
+  return Array.from(totals.entries()).filter(([, total]) => total > 1e-9).map(([name, total]) => {
+    const groups = Array.from((notes.get(name) || /* @__PURE__ */ new Map()).values()).sort((x, y) => y.count - x.count);
+    return {
+      name,
+      total,
+      applied: farmPanelCollapseBoostNotes(row3, name, total, groups, itemTier)
+    };
+  });
 }
 function farmPanelRenderNodeYieldBoostList(row3, summary, produceIcon) {
   const guardianId = getActiveSeasonGuardianName();
   const guardianName = guardianId ? guardianId.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : "";
   const yieldHtmlParts = (summary || []).map((b) => {
     const guardianNote = b.name === "Bountiful Harvest" && guardianName ? ` <span class="boost-mult-note">(doubled by ${getBoostIcon(guardianName)}${escapeHtml(guardianName)})</span>` : "";
-    return `<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b>${guardianNote} <span class="boost-total-value">+${fmt(b.total)}</span>${produceIcon}</div>`;
+    const appliedNote = farmPanelNoteText(b.applied);
+    return `<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b>${guardianNote} <span class="boost-total-value">+${fmt(b.total)}</span>${produceIcon}${appliedNote}</div>`;
   });
   const seenTime = /* @__PURE__ */ new Set();
   const timeBoostSources = (row3.activeBoosts || []).concat(row3.exactTimeBoosts || []);
@@ -38584,10 +38803,10 @@ function farmPanelRenderHoneyCard(row3) {
 function farmPanelRenderComposterBoostList(row3) {
   const fertIcon = getIcon(row3.fertilizer);
   const wormIcon = getIcon(row3.wormName);
-  const fertHtml = row3.boostParts.fertParts.map((p) => `<div class="boost-applied-row is-yield">${getBoostIcon(p.name)}<b>${escapeHtml(p.name)}</b>${p.note ? ` <span class="boost-mult-note">(${p.note})</span>` : ""} <span class="boost-total-value">+${fmtCompost(p.total)}</span>${fertIcon}</div>`);
+  const fertHtml = row3.boostParts.fertParts.map((p) => `<div class="boost-applied-row is-yield">${getBoostIcon(p.name)}<b>${escapeHtml(p.name)}</b>${` <span class="boost-total-value">+${fmtCompost(p.total)}</span>`}${fertIcon}${p.note ? ` <span class="boost-proc-note">(${p.note})</span>` : ""}</div>`);
   const wormHtml = row3.boostParts.wormParts.map((p) => {
     const valueHtml = p.total == null ? "" : ` <span class="boost-total-value">${p.total < 0 ? "-" : "+"}${fmtCompost(Math.abs(p.total))}</span>`;
-    return `<div class="boost-applied-row is-yield">${getBoostIcon(p.name)}<b>${escapeHtml(p.name)}</b>${p.note ? ` <span class="boost-mult-note">(${p.note})</span>` : ""}${valueHtml}${wormIcon}</div>`;
+    return `<div class="boost-applied-row is-yield">${getBoostIcon(p.name)}<b>${escapeHtml(p.name)}</b>${valueHtml}${wormIcon}${p.note ? ` <span class="boost-proc-note">(${p.note})</span>` : ""}</div>`;
   });
   const timeHtml = row3.boostParts.timeParts.map((p) => `<div class="boost-applied-row is-time">${getBoostIcon(p.name)}<b>${escapeHtml(p.name)}</b> <span class="boost-mult-note">(-${fmtCompost(p.pct)}% compost time)</span></div>`);
   const sections = [["FERTILISER", fertHtml], ["WORMS", wormHtml], ["TIME REDUCTION", timeHtml]].filter(([, parts]) => parts.length);
@@ -38754,7 +38973,7 @@ function farmPanelRenderLimitedBlock(list, openKey, runsText) {
   return `<div class="fp-ext-block"><button type="button" class="fp-ext-head guro-frame${open ? " is-open" : ""}" data-fp-ext-open="${escapeHtml(building)}" aria-expanded="${open ? "true" : "false"}"><span class="fp-ext-title">Limited Time Boosts</span>${countHtml}<span class="chev">\u25BE</span></button>${open ? `<div class="fp-ext-list">${rowsHtml}</div>` : ""}</div>`;
 }
 function farmPanelRenderCookingBoostList(row3) {
-  const yieldHtmlParts = (row3.yieldBoostTotals || []).map((b) => `<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">+${fmtCookQty(b.total)}</span></div>`);
+  const yieldHtmlParts = (row3.yieldBoostTotals || []).map((b) => `<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">+${fmtCookQty(b.total)}</span>${farmPanelNoteText(b.applied)}</div>`);
   const chanceHtmlParts = (row3.chanceBoosts || []).map((b) => `<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b> <span class="boost-mult-note">(${escapeHtml(b.note)})</span></div>`);
   const timeHtmlParts = (row3.timeBoosts || []).map((b) => {
     const boostIcon = getBoostIcon(b.name);
