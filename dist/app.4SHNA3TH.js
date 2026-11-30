@@ -2,7 +2,7 @@ import {
   api,
   initNav,
   initRouter
-} from "./chunk.W57OJDVC.js";
+} from "./chunk.XME24MAG.js";
 import {
   initGemPacks
 } from "./chunk.F7REBWYF.js";
