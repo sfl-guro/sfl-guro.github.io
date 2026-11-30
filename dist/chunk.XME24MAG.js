@@ -229,13 +229,13 @@ var PAGES = [{
   path: "/userguide",
   label: "User Guide",
   root: "pageUserGuide",
-  load: () => import("./userguide.FS7EANMQ.js")
+  load: () => import("./userguide.T4X3HKYH.js")
 }, {
   id: "profile",
   path: "/profile",
   label: "Profile",
   root: "pageProfile",
-  load: () => import("./profile.EL2VZJJN.js")
+  load: () => import("./profile.5LD3EPNG.js")
 }];
 var DEFAULT_PAGE_ID = "growing";
 function pageById(id) {

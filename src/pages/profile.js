@@ -87,9 +87,18 @@ async function renderCrafted() {
   craftedMod.craftedToolsOpen(host);
 }
 
+function tradeMoney(n) {
+  if (n == null || !isFinite(n)) return "—";
+  const neg = n < 0;
+  const fixed = Math.abs(n).toFixed(10);
+  const cut = fixed.slice(0, fixed.indexOf(".") + 5);
+  const val = Number(cut);
+  if (val === 0) return neg ? "-0" : "0";
+  return (neg ? "-" : "") + String(val);
+}
+
 function perUnit(n) {
-  if (!isFinite(n)) return "—";
-  return n.toFixed(n > 0 && n < 0.001 ? 4 : 3);
+  return tradeMoney(n);
 }
 
 function tradeListings() {
@@ -133,13 +142,13 @@ function tradeRowHtml(r) {
   const extra = r.entries.length > 1 ? ` +${r.entries.length - 1}` : "";
   const unit = r.qty > 0 ? r.sfl / r.qty : NaN;
   const badge = r.sold ? `<span class="hive-time-pill guro-frame pf-sold-pill">Sold</span>` : "";
-  return `<div class="pf-trade-row"><span class="pf-trade-item"><b>${qtyText(Number(first[1]) || 0)}</b>${getIcon(name)}<span class="pf-trade-name">${escapeHtml(name)}${extra}</span></span><span class="pf-trade-unit">${perUnit(unit)}/U</span><span class="pf-trade-price">${money(r.sfl)}${FLOWER_ICON}<span class="pf-trade-net">(+${money(r.net)}${FLOWER_ICON})</span></span>${badge}</div>`;
+  return `<div class="pf-trade-row"><span class="pf-trade-item"><b>${qtyText(Number(first[1]) || 0)}</b>${getIcon(name)}<span class="pf-trade-name">${escapeHtml(name)}${extra}</span></span><span class="pf-trade-unit">${perUnit(unit)}/U</span><span class="pf-trade-price">${tradeMoney(r.sfl)}${FLOWER_ICON}<span class="pf-trade-net">(+${tradeMoney(r.net)}${FLOWER_ICON})</span></span>${badge}</div>`;
 }
 
 function tradeSectionHtml(label, rows, ready) {
   const total = rows.reduce((sum, r) => sum + r.net, 0);
   const body = rows.length ? rows.map(tradeRowHtml).join("") : `<div class="pf-empty">${ready ? "Nothing here yet" : "Sync a Farm ID to see your listings"}</div>`;
-  return `<div class="pf-box guro-frame pf-trades-box"><div class="pf-title">${label}</div><div class="pf-list">${body}</div><div class="pf-value-row pf-trade-total"><span class="pf-value-label">Total</span><span class="pf-value-num">${money(total)}${FLOWER_ICON}</span></div></div>`;
+  return `<div class="pf-box guro-frame pf-trades-box"><div class="pf-title">${label}</div><div class="pf-list">${body}</div><div class="pf-value-row pf-trade-total"><span class="pf-value-label">Total</span><span class="pf-value-num">${tradeMoney(total)}${FLOWER_ICON}</span></div></div>`;
 }
 
 function renderTrades() {
