@@ -1,8 +1,8 @@
 import {
   navigateTo
-} from "./chunk.NTZWVMFU.js";
+} from "./chunk.W57OJDVC.js";
 import "./chunk.F7REBWYF.js";
-import "./chunk.NXGF25MU.js";
+import "./chunk.WSZR5KAQ.js";
 import "./chunk.XKJMJZUJ.js";
 import "./chunk.LPEVZJ4B.js";
 import "./chunk.D3PHX6VZ.js";
@@ -402,6 +402,21 @@ var USER_GUIDES = [
       "Auction Result lists the finished auctions. Tap Show winners to see each winner's name, Farm ID, tickets, EXP and bid.",
       "The Sort buttons put the FLOWER, Gems or Ticket auctions first. Schedule keeps the mixed order.",
       "Chapters lists every chapter. The current chapter is picked by default, and tapping another one shows its auctions."
+    ]
+  },
+  {
+    id: "megastore",
+    label: "Stella Megastore",
+    title: "Stella Megastore",
+    intro: "Shows every Stella Megastore item of each chapter, grouped by tier, with its cost and limits.",
+    steps: [
+      "The two buttons at the top switch between Store and Chapters.",
+      "Store shows the items of the chosen chapter. The latest chapter is picked by default.",
+      "Every tier is listed one below the other: Tier 1 is Basic, then Tier 2 Rare, Tier 3 Epic and Tier 4 Mega. Each title shows how many items that tier has.",
+      "Items are shown as tiles with their cost at the bottom, like in the game. Tapping a tile shows its name, limit per chapter and how many I can own.",
+      "Tiers 2 to 4 unlock after buying a number of items from the lower tiers. A lock note under the tier title shows how many.",
+      "The Tier total under each tier adds up the cost of every item in it.",
+      "Chapters lists every chapter that had a megastore. Tapping one opens its store."
     ]
   },
   {

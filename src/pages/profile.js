@@ -9,6 +9,8 @@ let escapeHtml = s => String(s);
 
 let getIcon = () => "";
 
+let getFarm = () => null;
+
 let loadGoals = () => [];
 
 let saveGoals = () => {};
@@ -45,7 +47,7 @@ let menuOpen = false;
 
 let listenersOn = false;
 
-let tab = "info";
+let tab = "trades";
 
 let chainMode = "all";
 
@@ -54,7 +56,7 @@ let harvestMod = null;
 let craftedMod = null;
 
 function tabsHtml() {
-  return `<div class="pf-switch"><button type="button" class="fd-lb-tab pf-sw-btn${tab === "info" ? " active" : ""}" data-pf-tab="info">Info</button><button type="button" class="fd-lb-tab pf-sw-btn${tab === "harvest" ? " active" : ""}" data-pf-tab="harvest">Harvest Log</button><button type="button" class="fd-lb-tab pf-sw-btn${tab === "crafted" ? " active" : ""}" data-pf-tab="crafted">Crafted Tools</button></div>`;
+  return `<div class="pf-switch"><button type="button" class="fd-lb-tab pf-sw-btn${tab === "trades" ? " active" : ""}" data-pf-tab="trades">Trades</button><button type="button" class="fd-lb-tab pf-sw-btn${tab === "info" ? " active" : ""}" data-pf-tab="info">Info</button><button type="button" class="fd-lb-tab pf-sw-btn${tab === "harvest" ? " active" : ""}" data-pf-tab="harvest">Harvest Log</button><button type="button" class="fd-lb-tab pf-sw-btn${tab === "crafted" ? " active" : ""}" data-pf-tab="crafted">Crafted Tools</button></div>`;
 }
 
 async function renderHarvest() {
@@ -83,6 +85,67 @@ async function renderCrafted() {
   }
   if (!rootEl || tab !== "crafted" || !host || !host.isConnected) return;
   craftedMod.craftedToolsOpen(host);
+}
+
+function perUnit(n) {
+  if (!isFinite(n)) return "—";
+  return n.toFixed(n > 0 && n < 0.001 ? 4 : 3);
+}
+
+function tradeListings() {
+  const g = getFarm();
+  const raw = g && g.trades && g.trades.listings;
+  const active = [];
+  const sold = [];
+  if (raw && typeof raw === "object") {
+    Object.keys(raw).forEach(id => {
+      const l = raw[id];
+      if (!l || typeof l !== "object") return;
+      const entries = Object.entries(l.items || l.wearables || {});
+      if (!entries.length) return;
+      const qty = entries.reduce((sum, [, q]) => sum + (Number(q) || 0), 0);
+      const sfl = Number(l.sfl) || 0;
+      const tax = Number(l.tax) || 0;
+      const row = {
+        id,
+        entries,
+        qty,
+        sfl,
+        net: sfl - tax,
+        at: Number(l.fulfilledAt) || Number(l.createdAt) || 0,
+        sold: !!l.fulfilledAt
+      };
+      (row.sold ? sold : active).push(row);
+    });
+  }
+  active.sort((a, b) => b.at - a.at);
+  sold.sort((a, b) => b.at - a.at);
+  return {
+    ready: !!g,
+    active,
+    sold
+  };
+}
+
+function tradeRowHtml(r) {
+  const first = r.entries[0];
+  const name = first[0];
+  const extra = r.entries.length > 1 ? ` +${r.entries.length - 1}` : "";
+  const unit = r.qty > 0 ? r.sfl / r.qty : NaN;
+  const badge = r.sold ? `<span class="hive-time-pill guro-frame pf-sold-pill">Sold</span>` : "";
+  return `<div class="pf-trade-row"><span class="pf-trade-item"><b>${qtyText(Number(first[1]) || 0)}</b>${getIcon(name)}<span class="pf-trade-name">${escapeHtml(name)}${extra}</span></span><span class="pf-trade-unit">${perUnit(unit)}/U</span><span class="pf-trade-price">${money(r.sfl)}${FLOWER_ICON}<span class="pf-trade-net">(+${money(r.net)}${FLOWER_ICON})</span></span>${badge}</div>`;
+}
+
+function tradeSectionHtml(label, rows, ready) {
+  const total = rows.reduce((sum, r) => sum + r.net, 0);
+  const body = rows.length ? rows.map(tradeRowHtml).join("") : `<div class="pf-empty">${ready ? "Nothing here yet" : "Sync a Farm ID to see your listings"}</div>`;
+  return `<div class="pf-box guro-frame pf-trades-box"><div class="pf-title">${label}</div><div class="pf-list">${body}</div><div class="pf-value-row pf-trade-total"><span class="pf-value-label">Total</span><span class="pf-value-num">${money(total)}${FLOWER_ICON}</span></div></div>`;
+}
+
+function renderTrades() {
+  if (!rootEl) return;
+  const t = tradeListings();
+  rootEl.innerHTML = `${tabsHtml()}<div class="pf-trades">${tradeSectionHtml("Active Listing", t.active, t.ready)}${tradeSectionHtml("Sold Listing", t.sold, t.ready)}</div>`;
 }
 
 function setTab(next) {
@@ -149,6 +212,10 @@ function chainAmountHtml(sfl, flower) {
 function render() {
   if (!rootEl) return;
   rootEl.classList.toggle("pf-harvest-active", tab === "harvest");
+  if (tab === "trades") {
+    renderTrades();
+    return;
+  }
   if (tab === "harvest") {
     renderHarvest();
     return;
@@ -243,10 +310,10 @@ function onClick(e) {
   const tabBtn = e.target.closest("[data-pf-tab]");
   if (tabBtn) {
     const nextTab = tabBtn.dataset.pfTab;
-    setTab(nextTab === "harvest" || nextTab === "crafted" ? nextTab : "info");
+    setTab(nextTab === "harvest" || nextTab === "crafted" || nextTab === "trades" ? nextTab : "info");
     return;
   }
-  if (tab === "crafted") return;
+  if (tab === "crafted" || tab === "trades") return;
   if (tab === "harvest") {
     const hBadge = e.target.closest("[data-dh-h]");
     rootEl.querySelectorAll(".dh-hlog-h.open").forEach(el => {
@@ -334,7 +401,7 @@ function onKey(e) {
 }
 
 function refresh() {
-  if (!rootEl || tab !== "info" || !document.body.classList.contains("guro-show-profile")) return;
+  if (!rootEl || (tab !== "info" && tab !== "trades") || !document.body.classList.contains("guro-show-profile")) return;
   render();
 }
 
@@ -342,6 +409,7 @@ export async function mount(root, api) {
   FLOWER_ICON = api.calc.FLOWER_ICON;
   escapeHtml = api.calc.escapeHtml;
   getIcon = api.ui.getIcon;
+  getFarm = api.calc.profileGetG;
   const goals = await import("../sft_goals.js");
   goals.bindApi(api);
   loadGoals = goals.loadGoals;
@@ -352,7 +420,7 @@ export async function mount(root, api) {
   loadSource = goals.loadSource;
   saveSource = goals.saveSource;
   rootEl = root;
-  tab = "info";
+  tab = "trades";
   query = "";
   picked = null;
   menuOpen = false;
@@ -374,7 +442,7 @@ export async function mount(root, api) {
 
 export function unmount() {
   if (!rootEl) return;
-  tab = "info";
+  tab = "trades";
   rootEl.classList.remove("pf-harvest-active");
   if (harvestMod) harvestMod.harvestLogInlineClose();
   if (craftedMod) craftedMod.craftedToolsClose();

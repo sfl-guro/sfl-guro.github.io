@@ -13,7 +13,7 @@ import {
   prices_exports,
   setAppDarkMode,
   ui_exports
-} from "./chunk.NXGF25MU.js";
+} from "./chunk.WSZR5KAQ.js";
 import {
   KEY_ICON_DATA,
   NAV_ICON_DATA
@@ -43,13 +43,13 @@ var PAGES = [{
   path: "/digging",
   label: "Desert Digging",
   root: "pageDigging",
-  load: () => import("./digging.BWRKRNGP.js")
+  load: () => import("./digging.5Y4ZUBMO.js")
 }, {
   id: "cavesolver",
   path: "/cave-solver",
   label: "Cave Digging",
   root: "pageCaveSolver",
-  load: () => import("./cavesolver.AKPF2HEZ.js")
+  load: () => import("./cavesolver.4Z7ZP6TU.js")
 }, {
   id: "potionroom",
   path: "/potionroom",
@@ -73,7 +73,7 @@ var PAGES = [{
   path: "/settings",
   label: "Settings",
   root: "pageSettings",
-  load: () => import("./settings.Z5DJM65Z.js")
+  load: () => import("./settings.KLC6Q4RB.js")
 }, {
   id: "nodes",
   path: "/nodes",
@@ -127,7 +127,13 @@ var PAGES = [{
   path: "/auctionresult",
   label: "Auction Result",
   root: "auctionResultPanel",
-  load: () => import("./auctionresult.4GRV2DSV.js")
+  load: () => import("./auctionresult.LQ6GHB3T.js")
+}, {
+  id: "megastore",
+  path: "/megastore",
+  label: "Stella Megastore",
+  root: "megastorePanel",
+  load: () => import("./megastore.3L7M4X2L.js")
 }, {
   id: "leaderboard",
   path: "/leaderboard",
@@ -181,13 +187,13 @@ var PAGES = [{
   path: "/experience-calculator",
   label: "Experience Calculator",
   root: "cookingPanel",
-  load: () => import("./experiencecalc.TWP6YJKJ.js")
+  load: () => import("./experiencecalc.2OTVQPRR.js")
 }, {
   id: "beginnerguide",
   path: "/beginner-guide",
   label: "Beginner Guide",
   root: "beginnerPanel",
-  load: () => import("./beginnerguide.3XU2S7YR.js")
+  load: () => import("./beginnerguide.NI3F75KR.js")
 }, {
   id: "fishing",
   path: "/fishing",
@@ -205,7 +211,7 @@ var PAGES = [{
   path: "/resource-calculators",
   label: "Resource Calculators",
   root: "pageResourceCalc",
-  load: () => import("./resourcecalc.VUYNCILO.js")
+  load: () => import("./resourcecalc.VDOUE6TL.js")
 }, {
   id: "sflbubbles",
   path: "/sflbubbleschart",
@@ -223,13 +229,13 @@ var PAGES = [{
   path: "/userguide",
   label: "User Guide",
   root: "pageUserGuide",
-  load: () => import("./userguide.TWGBME4H.js")
+  load: () => import("./userguide.FS7EANMQ.js")
 }, {
   id: "profile",
   path: "/profile",
   label: "Profile",
   root: "pageProfile",
-  load: () => import("./profile.PHHCLIZM.js")
+  load: () => import("./profile.EL2VZJJN.js")
 }];
 var DEFAULT_PAGE_ID = "growing";
 function pageById(id) {
@@ -276,6 +282,7 @@ var PAGE_TITLES = {
   bumpkinlevel: ["BUMPKIN LEVEL", "Level, experience and skill points for every level"],
   auctionleaderboard: ["AUCTION LEADERBOARD", "Chapter race rankings"],
   auctionresult: ["AUCTION RESULT", "Pending auctions, winners and chapters"],
+  megastore: ["STELLA MEGASTORE", "Every chapter store item by tier with its cost"],
   leaderboard: ["LEADER BOARD", "Farm rankings"],
   craftingbox: ["CRAFTING BOX", "Crafting box recipes and costs"],
   workbench: ["WORKBENCH RECIPE", "Workbench recipes and costs"],
@@ -332,6 +339,8 @@ function pageIconHtml(id) {
       return imgHtml(NAV_ICON_AUCTIONLEADERBOARD);
     case "auctionresult":
       return imgHtml(NAV_ICON_AUCTIONLEADERBOARD);
+    case "megastore":
+      return imgHtml(KEY_ICON_DATA["Luxury Key"]);
     case "leaderboard":
       return imgHtml(NAV_ICON_LEADERBOARD);
     case "craftingbox":
@@ -399,7 +408,7 @@ var NAV_GROUPS = [{
   items: ["nodes", "boost", "skilltree", "settings"]
 }, {
   label: "Information",
-  items: ["userguide", "marketplace", "basecoincost", "flowercombo", "bumpkinlevel", "auctionleaderboard", "auctionresult", "leaderboard", "craftingbox", "workbench", "seasons", "chapterfish"]
+  items: ["userguide", "marketplace", "basecoincost", "flowercombo", "bumpkinlevel", "auctionleaderboard", "auctionresult", "megastore", "leaderboard", "craftingbox", "workbench", "seasons", "chapterfish"]
 }, {
   label: "Themes",
   items: ["theme:sfl", "theme:dark"]
