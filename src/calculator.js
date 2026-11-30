@@ -9531,7 +9531,7 @@ const RESOURCE_BOOSTS = [ {
   note: "Wood & Minerals (does NOT apply to Crimstone — confirmed via game source getCrimstoneDropAmount, which has no faction-shield check)"
 }, {
   id: "volcano_gnome",
-  name: "Volcano Bonus",
+  name: "Volcano Gnome",
   category: "resources",
   scope: "resourceList",
   resources: [ "Stone", "Iron", "Gold" ],

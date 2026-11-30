@@ -392,6 +392,21 @@ export const USER_GUIDES = [
     ]
   },
   {
+    id: "megastore",
+    label: "Stella Megastore",
+    title: "Stella Megastore",
+    intro: "Shows every Stella Megastore item of each chapter, grouped by tier, with its cost and limits.",
+    steps: [
+      "The two buttons at the top switch between Store and Chapters.",
+      "Store shows the items of the chosen chapter. The latest chapter is picked by default.",
+      "Every tier is listed one below the other: Tier 1 is Basic, then Tier 2 Rare, Tier 3 Epic and Tier 4 Mega. Each title shows how many items that tier has.",
+      "Items are shown as tiles with their cost at the bottom, like in the game. Tapping a tile shows its name, limit per chapter and how many I can own.",
+      "Tiers 2 to 4 unlock after buying a number of items from the lower tiers. A lock note under the tier title shows how many.",
+      "The Tier total under each tier adds up the cost of every item in it.",
+      "Chapters lists every chapter that had a megastore. Tapping one opens its store."
+    ]
+  },
+  {
     id: "auctionleaderboard",
     label: "Auction Board",
     title: "Auction Leaderboard",

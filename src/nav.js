@@ -43,6 +43,7 @@ const PAGE_TITLES = {
   bumpkinlevel: [ "BUMPKIN LEVEL", "Level, experience and skill points for every level" ],
   auctionleaderboard: [ "AUCTION LEADERBOARD", "Chapter race rankings" ],
   auctionresult: [ "AUCTION RESULT", "Pending auctions, winners and chapters" ],
+  megastore: [ "STELLA MEGASTORE", "Every chapter store item by tier with its cost" ],
   leaderboard: [ "LEADER BOARD", "Farm rankings" ],
   craftingbox: [ "CRAFTING BOX", "Crafting box recipes and costs" ],
   workbench: [ "WORKBENCH RECIPE", "Workbench recipes and costs" ],
@@ -114,6 +115,8 @@ export function pageIconHtml(id) {
      return imgHtml(NAV_ICON_AUCTIONLEADERBOARD);
    case "auctionresult":
      return imgHtml(NAV_ICON_AUCTIONLEADERBOARD);
+   case "megastore":
+     return imgHtml(KEY_ICON_DATA["Luxury Key"]);
    case "leaderboard":
      return imgHtml(NAV_ICON_LEADERBOARD);
    case "craftingbox":
@@ -190,7 +193,7 @@ const NAV_GROUPS = [ {
   items: [ "nodes", "boost", "skilltree", "settings" ]
 }, {
   label: "Information",
-  items: [ "userguide", "marketplace", "basecoincost", "flowercombo", "bumpkinlevel", "auctionleaderboard", "auctionresult", "leaderboard", "craftingbox", "workbench", "seasons", "chapterfish" ]
+  items: [ "userguide", "marketplace", "basecoincost", "flowercombo", "bumpkinlevel", "auctionleaderboard", "auctionresult", "megastore", "leaderboard", "craftingbox", "workbench", "seasons", "chapterfish" ]
 }, {
   label: "Themes",
   items: [ "theme:sfl", "theme:dark" ]

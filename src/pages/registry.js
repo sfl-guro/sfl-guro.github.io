@@ -95,6 +95,12 @@ export const PAGES = [ {
   root: "auctionResultPanel",
   load: () => import("./auctionresult.js")
 }, {
+  id: "megastore",
+  path: "/megastore",
+  label: "Stella Megastore",
+  root: "megastorePanel",
+  load: () => import("./megastore.js")
+}, {
   id: "leaderboard",
   path: "/leaderboard",
   label: "Leader Board",
