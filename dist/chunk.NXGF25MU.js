@@ -31624,7 +31624,7 @@ var MAGIC_RESPAWN_HOURS = {
   spring: 36,
   desert: 24
 };
-var MAGIC_RESPAWN_DEFAULT_HOURS = 16;
+var MAGIC_RESPAWN_DEFAULT_HOURS = 22;
 var BUD_AURA_MULT = {
   Basic: 1.05,
   Green: 1.2,
@@ -31770,8 +31770,7 @@ function farmPanelComputeMushroomCards(json, econFn, now) {
       const lastAt = mNum(isMagic ? state2.magicSpawnedAt : state2.spawnedAt);
       const intervalMs = intervalHours * HOUR_MS2;
       const elapsedSpawns = lastAt ? Math.max(0, Math.floor((nowMs - lastAt) / intervalMs)) : 0;
-      const intervalKnown = !isMagic || Object.prototype.hasOwnProperty.call(MAGIC_RESPAWN_HOURS, String(g && g.island && g.island.type || "basic").toLowerCase());
-      const pending = intervalKnown ? Math.min(elapsedSpawns, Math.max(0, cap - count)) : 0;
+      const pending = Math.min(elapsedSpawns, Math.max(0, cap - count));
       const shownCount = count + pending;
       const nextAt = lastAt ? lastAt + (elapsedSpawns + 1) * intervalMs : 0;
       const remainingSec = nextAt ? Math.max(0, (nextAt - nowMs) / 1e3) : null;
