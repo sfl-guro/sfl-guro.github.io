@@ -1,6 +1,6 @@
 import {
   navigateTo
-} from "./chunk.BF3KJ6GV.js";
+} from "./chunk.CA5OTA2C.js";
 import "./chunk.F7REBWYF.js";
 import "./chunk.H4T62327.js";
 import "./chunk.XKJMJZUJ.js";

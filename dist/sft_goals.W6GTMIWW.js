@@ -89,7 +89,11 @@ function sftCandidates() {
   });
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
-var LOVE_CHARM_PER_FLOWER = 80;
+var LOVE_CHARM_PER_FLOWER = 150;
+var LOVE_CHARM_EXCHANGE_END = Date.UTC(2026, 11, 28, 0, 0, 0);
+function loveCharmExchangeOpen() {
+  return Date.now() < LOVE_CHARM_EXCHANGE_END;
+}
 function computeInventory() {
   let g = null;
   try {
@@ -120,7 +124,7 @@ function computeInventory() {
   const gross = rows.reduce((t, r) => t + r.value, 0);
   const fee = Math.min(Math.max(Number(A.calc.feePercent) || 0, 0), 100);
   const loveCharms = A.calc.profileGetInventoryAmount(g, "Love Charm");
-  const loveValue = loveCharms > 0 ? loveCharms / LOVE_CHARM_PER_FLOWER : 0;
+  const loveValue = loveCharms > 0 && loveCharmExchangeOpen() ? loveCharms / LOVE_CHARM_PER_FLOWER : 0;
   if (loveValue > 0) rows.push({
     name: "Love Charm",
     qty: loveCharms,

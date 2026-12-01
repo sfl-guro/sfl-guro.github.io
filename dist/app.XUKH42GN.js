@@ -2,7 +2,7 @@ import {
   api,
   initNav,
   initRouter
-} from "./chunk.BF3KJ6GV.js";
+} from "./chunk.CA5OTA2C.js";
 import {
   initGemPacks
 } from "./chunk.F7REBWYF.js";
@@ -899,7 +899,7 @@ async function scanGoals() {
   if (!bootDone) return;
   let fresh = [];
   try {
-    const mod = await import("./sft_goals.DS4DRFRJ.js");
+    const mod = await import("./sft_goals.W6GTMIWW.js");
     mod.bindApi(api);
     fresh = mod.takeNewlyReachedGoals();
   } catch (e) {

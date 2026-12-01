@@ -99,6 +99,17 @@ function tradeMoney(n) {
   return (neg ? "-" : "") + String(val);
 }
 
+function fullMoney(n) {
+  if (n == null || !isFinite(n)) return "—";
+  const fixed = Math.abs(n).toFixed(10);
+  const val = Number(fixed.slice(0, fixed.indexOf(".") + 5));
+  if (val === 0) return "0";
+  const out = val.toLocaleString(undefined, {
+    maximumFractionDigits: 4
+  });
+  return n < 0 ? "-" + out : out;
+}
+
 function perUnit(n) {
   return tradeMoney(n);
 }
@@ -176,25 +187,17 @@ function fetchTrades(force) {
   });
 }
 
-function money(n) {
-  if (n == null || !isFinite(n)) return "—";
-  return n.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
-
 function qtyText(n) {
   if (n < 1) return n.toFixed(2);
   return Math.floor(n).toLocaleString();
 }
 
 function inventoryRowHtml(r) {
-  return `<div class="pf-row">${getIcon(r.name)}<span class="pf-row-name">${escapeHtml(r.name)} ×${qtyText(r.qty)}</span><span class="pf-row-val">${money(r.value)}${FLOWER_ICON}</span></div>`;
+  return `<div class="pf-row">${getIcon(r.name)}<span class="pf-row-name">${escapeHtml(r.name)} ×${qtyText(r.qty)}</span><span class="pf-row-val">${fullMoney(r.value)}${FLOWER_ICON}</span></div>`;
 }
 
 function goalPriceRowHtml(g) {
-  const val = g.price != null ? `${money(g.price)}${FLOWER_ICON}` : "—";
+  const val = g.price != null ? `${fullMoney(g.price)}${FLOWER_ICON}` : "—";
   return `<div class="pf-row">${getIcon(g.name)}<span class="pf-row-name">${escapeHtml(g.name)}</span><span class="pf-row-val">${val}</span><button type="button" class="pf-remove" data-pf-remove="${escapeHtml(g.name)}" aria-label="Remove ${escapeHtml(g.name)}"><img src="${ICON_DATA["close.png"]}" alt="Remove"></button></div>`;
 }
 
@@ -202,10 +205,10 @@ function goalTileHtml(g, net) {
   const hasPrice = g.price != null;
   const pct = hasPrice ? g.pct : 0;
   const fill = Math.max(0, Math.min(pct, 100));
-  const status = g.reached ? CONFIRM_ICON : `<span class="pf-missing-val">${hasPrice ? money(g.missing) : "—"}${FLOWER_ICON}</span>`;
+  const status = g.reached ? CONFIRM_ICON : `<span class="pf-missing-val">${hasPrice ? fullMoney(g.missing) : "—"}${FLOWER_ICON}</span>`;
   return `<div class="pf-tile guro-frame${g.reached ? " is-reached" : ""}">
     <div class="pf-tile-head">${getIcon(g.name)}<span class="pf-tile-name">${escapeHtml(g.name)}</span></div>
-    <div class="pf-tile-ratio">${money(net)} / ${hasPrice ? money(g.price) : "—"}</div>
+    <div class="pf-tile-ratio">${fullMoney(net)} / ${hasPrice ? fullMoney(g.price) : "—"}</div>
     <div class="pf-bar guro-frame"><div class="pf-bar-fill" style="width:${fill}%"></div><span class="pf-bar-text">${hasPrice ? pct.toFixed(2) : "0.00"}%</span></div>
     <div class="pf-tile-foot"><span class="pf-missing-label">Still Need</span>${status}</div>
   </div>`;
@@ -216,7 +219,7 @@ function menuHtml() {
   const q = query.trim().toLowerCase();
   const list = sftCandidates().filter(c => !q || c.name.toLowerCase().indexOf(q) !== -1).slice(0, 40);
   if (!list.length) return `<div class="pf-menu guro-frame"><div class="pf-menu-empty">No priced collectibles or wearables found</div></div>`;
-  return `<div class="pf-menu guro-frame">${list.map(c => `<div class="pf-menu-opt" data-pf-pick="${escapeHtml(c.name)}">${getIcon(c.name)}<span class="pf-row-name">${escapeHtml(c.name)}</span><span class="pf-kind">${c.kind === "wearable" ? "Wearable" : "Collectible"}</span><span class="pf-row-val">${money(sftPrice(c.name))}${FLOWER_ICON}</span></div>`).join("")}</div>`;
+  return `<div class="pf-menu guro-frame">${list.map(c => `<div class="pf-menu-opt" data-pf-pick="${escapeHtml(c.name)}">${getIcon(c.name)}<span class="pf-row-name">${escapeHtml(c.name)}</span><span class="pf-kind">${c.kind === "wearable" ? "Wearable" : "Collectible"}</span><span class="pf-row-val">${fullMoney(sftPrice(c.name))}${FLOWER_ICON}</span></div>`).join("")}</div>`;
 }
 
 function renderMenuOnly() {
@@ -225,8 +228,8 @@ function renderMenuOnly() {
 }
 
 function chainAmountHtml(sfl, flower) {
-  if (chainMode !== "all") return `<span class="pf-value-num">${money(flower)}${FLOWER_ICON}</span>`;
-  return `<span class="pf-value-num">${money((sfl || 0) + (flower || 0))}${SFL_TOKEN_ICON}${FLOWER_ICON}</span>`;
+  if (chainMode !== "all") return `<span class="pf-value-num">${fullMoney(flower)}${FLOWER_ICON}</span>`;
+  return `<span class="pf-value-num">${fullMoney((sfl || 0) + (flower || 0))}${SFL_TOKEN_ICON}${FLOWER_ICON}</span>`;
 }
 
 function render() {
@@ -255,7 +258,7 @@ function render() {
     <div class="pf-side">
     <div class="pf-value guro-frame">
       <div class="pf-title">On Chain History</div>
-      <div class="pf-value-row"><span class="pf-value-label">Net Inventory Value</span><span class="pf-value-num">${money(inv.net)}${FLOWER_ICON}</span></div>
+      <div class="pf-value-row"><span class="pf-value-label">Net Inventory Value</span><span class="pf-value-num">${fullMoney(inv.net)}${FLOWER_ICON}</span></div>
       <div class="pf-source-row">
         <label class="pf-source-opt"><span>All Time</span><input type="checkbox" class="pf-source-check" data-pf-chain="all"${chainMode === "all" ? " checked" : ""}></label>
         <label class="pf-source-opt"><span>FLOWER Only</span><input type="checkbox" class="pf-source-check" data-pf-chain="flower"${chainMode === "flower" ? " checked" : ""}></label>
