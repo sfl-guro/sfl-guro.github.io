@@ -244,7 +244,7 @@ import {
   unmountBeetlesCalculator,
   updateCalcSummary,
   updateSkillSaveBarState
-} from "./chunk.WSZR5KAQ.js";
+} from "./chunk.H4T62327.js";
 import "./chunk.XKJMJZUJ.js";
 import "./chunk.LPEVZJ4B.js";
 import "./chunk.D3PHX6VZ.js";

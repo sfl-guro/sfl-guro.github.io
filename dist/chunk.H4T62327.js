@@ -526,6 +526,7 @@ __export(calculator_exports, {
   factionPetUpdateBoostUI: () => factionPetUpdateBoostUI,
   farmIdPromptStartSync: () => farmIdPromptStartSync,
   farmLevelMaxNodes: () => farmLevelMaxNodes,
+  farmPanelKeepTrades: () => farmPanelKeepTrades,
   farmSyncAsObj: () => farmSyncAsObj,
   farmSyncCollectEquippedAndPlacedNames: () => farmSyncCollectEquippedAndPlacedNames,
   farmSyncExtractBudTraits: () => farmSyncExtractBudTraits,
@@ -828,6 +829,7 @@ __export(calculator_exports, {
   profileTradableRowsForTab: () => profileTradableRowsForTab,
   profileTradableRowsSubtotal: () => profileTradableRowsSubtotal,
   profileTradableTotalFlower: () => profileTradableTotalFlower,
+  profileTradesSync: () => profileTradesSync,
   profileVipHtml: () => profileVipHtml,
   profitDisplayMode: () => profitDisplayMode,
   rcmActiveTab: () => rcmActiveTab,
@@ -58833,6 +58835,7 @@ async function performFarmPanelSync(farmId) {
       await harvestStatePull(farmId);
     } catch (e) {
     }
+    farmPanelKeepTrades(mergedFreshState);
     farmPanelSaveGameState(mergedFreshState, true, farmId);
     if (typeof invalidateCostCache === "function") invalidateCostCache();
     if (typeof syncCookingCountsFromInventory === "function") syncCookingCountsFromInventory(farmPanelGameState);
@@ -74722,6 +74725,60 @@ function digGetFarmId() {
   if (inputVal) return inputVal;
   const lastInfo = typeof farmPanelGetLastInfo === "function" ? farmPanelGetLastInfo() : null;
   return lastInfo && lastInfo.id ? lastInfo.id : "";
+}
+var PROFILE_TRADES_MIN_GAP_MS = 1e4;
+var profileTradesInFlight = false;
+var profileTradesLastAt = 0;
+var profileTradesLastFarm = "";
+function profilePanelIsOpen() {
+  return document.body.classList.contains("guro-show-profile");
+}
+function farmPanelKeepTrades(freshRoot) {
+  if (profilePanelIsOpen()) return;
+  const freshG = farmSyncExtractGameState(freshRoot);
+  if (!freshG || typeof freshG !== "object") return;
+  const prevG = profileGetG();
+  const prevTrades = prevG && typeof prevG === "object" ? prevG.trades : void 0;
+  if (prevTrades !== void 0) {
+    freshG.trades = prevTrades;
+  } else {
+    delete freshG.trades;
+  }
+}
+async function profileTradesSync(force) {
+  if (profileTradesInFlight || !profilePanelIsOpen()) return false;
+  const info = typeof farmPanelGetLastInfo === "function" ? farmPanelGetLastInfo() : null;
+  const farmId = info && info.id ? String(info.id) : "";
+  if (!farmId || !farmPanelGameState) return false;
+  const now = Date.now();
+  if (!force && profileTradesLastFarm === farmId && now - profileTradesLastAt < PROFILE_TRADES_MIN_GAP_MS) return false;
+  profileTradesInFlight = true;
+  profileTradesLastAt = now;
+  profileTradesLastFarm = farmId;
+  try {
+    const data = await fetchCommunityFarmData(farmId);
+    const g = farmSyncExtractGameState(data);
+    const trades = g && typeof g === "object" ? g.trades : null;
+    if (!trades || typeof trades !== "object") return false;
+    const latest = farmPanelGetLastInfo();
+    if (!farmPanelGameState || !latest || String(latest.id) !== farmId) return false;
+    const currentRoot = typeof farmPanelGameState === "object" ? farmPanelGameState : {};
+    const currentG = farmSyncExtractGameState(currentRoot);
+    if (currentG && currentG !== currentRoot) {
+      currentG.trades = trades;
+      farmPanelSaveGameState(currentRoot);
+    } else {
+      farmPanelSaveGameState(Object.assign({}, currentRoot, {
+        trades
+      }));
+    }
+    return true;
+  } catch (e) {
+    console.warn("Trades fetch failed:", e);
+    return false;
+  } finally {
+    profileTradesInFlight = false;
+  }
 }
 var digMiniSyncInFlight = false;
 async function performDigOnlySync() {

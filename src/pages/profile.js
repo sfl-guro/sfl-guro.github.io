@@ -47,6 +47,8 @@ let menuOpen = false;
 
 let listenersOn = false;
 
+let apiRef = null;
+
 let tab = "trades";
 
 let chainMode = "all";
@@ -163,6 +165,15 @@ function setTab(next) {
   if (tab !== "harvest" && harvestMod) harvestMod.harvestLogInlineClose();
   if (tab !== "crafted" && craftedMod) craftedMod.craftedToolsClose();
   render();
+  if (tab === "trades") fetchTrades();
+}
+
+function fetchTrades(force) {
+  const root = rootEl;
+  if (!root || !apiRef) return;
+  apiRef.calc.profileTradesSync(force).then(updated => {
+    if (updated && rootEl === root) refresh();
+  });
 }
 
 function money(n) {
@@ -415,6 +426,7 @@ function refresh() {
 }
 
 export async function mount(root, api) {
+  apiRef = api;
   FLOWER_ICON = api.calc.FLOWER_ICON;
   escapeHtml = api.calc.escapeHtml;
   getIcon = api.ui.getIcon;
@@ -447,6 +459,7 @@ export async function mount(root, api) {
     api.prices.ensureCosmeticPricesLoaded();
   } catch (e) {}
   render();
+  fetchTrades();
 }
 
 export function unmount() {
