@@ -39,6 +39,7 @@ var query = "";
 var picked = null;
 var menuOpen = false;
 var listenersOn = false;
+var apiRef = null;
 var tab = "trades";
 var chainMode = "all";
 var harvestMod = null;
@@ -51,7 +52,7 @@ async function renderHarvest() {
   rootEl.innerHTML = `${tabsHtml()}<div class="pf-hlog-host" id="pfHarvestHost"></div>`;
   const host = rootEl.querySelector("#pfHarvestHost");
   try {
-    if (!harvestMod) harvestMod = await import("./harvest_log.4WV47VBK.js");
+    if (!harvestMod) harvestMod = await import("./harvest_log.O46JTHIS.js");
   } catch (e) {
     if (host) host.innerHTML = `<div class="dh-hlog-msg">Couldn't load history. Check your connection.</div>`;
     return;
@@ -142,6 +143,14 @@ function setTab(next) {
   if (tab !== "harvest" && harvestMod) harvestMod.harvestLogInlineClose();
   if (tab !== "crafted" && craftedMod) craftedMod.craftedToolsClose();
   render();
+  if (tab === "trades") fetchTrades();
+}
+function fetchTrades(force) {
+  const root = rootEl;
+  if (!root || !apiRef) return;
+  apiRef.calc.profileTradesSync(force).then((updated) => {
+    if (updated && rootEl === root) refresh();
+  });
 }
 function money(n) {
   if (n == null || !isFinite(n)) return "\u2014";
@@ -378,6 +387,7 @@ function refresh() {
   render();
 }
 async function mount(root, api) {
+  apiRef = api;
   FLOWER_ICON = api.calc.FLOWER_ICON;
   escapeHtml = api.calc.escapeHtml;
   getIcon = api.ui.getIcon;
@@ -411,6 +421,7 @@ async function mount(root, api) {
   } catch (e) {
   }
   render();
+  fetchTrades();
 }
 function unmount() {
   if (!rootEl) return;
