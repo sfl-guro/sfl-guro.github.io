@@ -196,7 +196,7 @@ export function farmPanelComputeMushroomCards(json, econFn, now) {
       const lastAt = mNum(isMagic ? state.magicSpawnedAt : state.spawnedAt);
       const intervalMs = intervalHours * HOUR_MS;
       const elapsedSpawns = lastAt ? Math.max(0, Math.floor((nowMs - lastAt) / intervalMs)) : 0;
-      const pending = Math.min(elapsedSpawns, Math.max(0, cap - count));
+      const pending = isMagic ? 0 : Math.min(elapsedSpawns, Math.max(0, cap - count));
       const shownCount = count + pending;
       const nextAt = lastAt ? lastAt + (elapsedSpawns + 1) * intervalMs : 0;
       const remainingSec = nextAt ? Math.max(0, (nextAt - nowMs) / 1e3) : null;
