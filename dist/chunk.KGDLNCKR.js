@@ -2618,7 +2618,7 @@ function resolveCropMachine({ machine, windows }) {
       };
     }
     const work = pack.baseDurationMs;
-    if (fuel <= 0 || pauseAt !== void 0 && t >= pauseAt) {
+    if (t + fuel <= t || pauseAt !== void 0 && t >= pauseAt) {
       return {
         workRemainingMs: work
       };
@@ -38226,7 +38226,7 @@ function farmPanelRenderCropMachineCard(row3) {
   }).join("");
   const packRowsHtml = row3.packs.map((p) => `<div class="animal-detail-stat"><span class="label">Pack ${p.index + 1} \xB7 ${fmtCompost(p.seeds)} ${getIcon(p.crop)}</span><span class="value">${p.yield ? `${p.yield.exact ? "+" : "~+"}${fmtCompost(p.yield.amount)} \xB7 ` : ""}${farmPanelCropMachineStatusText(p)}</span></div>`).join("");
   let fuelText;
-  if (row3.fuelMs > 0) {
+  if (Date.now() + row3.fuelMs > Date.now()) {
     fuelText = `\u26FD ${farmPanelFormatSpiceDuration(row3.fuelMs / 1e3)} of oil`;
     if (row3.fuelOutAt != null && row3.fuelOutAt > Date.now()) fuelText += ` \xB7 runs dry in ${farmPanelFormatSpiceDuration((row3.fuelOutAt - Date.now()) / 1e3)}`;
   } else {

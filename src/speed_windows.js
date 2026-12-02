@@ -579,7 +579,7 @@ export function resolveCropMachine({machine, windows}) {
       };
     }
     const work = pack.baseDurationMs;
-    if (fuel <= 0 || pauseAt !== undefined && t >= pauseAt) {
+    if (t + fuel <= t || pauseAt !== undefined && t >= pauseAt) {
       return {
         workRemainingMs: work
       };

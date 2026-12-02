@@ -6160,7 +6160,7 @@ export function farmPanelRenderCropMachineCard(row) {
   }).join("");
   const packRowsHtml = row.packs.map(p => `<div class="animal-detail-stat"><span class="label">Pack ${p.index + 1} · ${fmtCompost(p.seeds)} ${getIcon(p.crop)}</span><span class="value">${p.yield ? `${p.yield.exact ? "+" : "~+"}${fmtCompost(p.yield.amount)} · ` : ""}${farmPanelCropMachineStatusText(p)}</span></div>`).join("");
   let fuelText;
-  if (row.fuelMs > 0) {
+  if (Date.now() + row.fuelMs > Date.now()) {
     fuelText = `⛽ ${farmPanelFormatSpiceDuration(row.fuelMs / 1e3)} of oil`;
     if (row.fuelOutAt != null && row.fuelOutAt > Date.now()) fuelText += ` · runs dry in ${farmPanelFormatSpiceDuration((row.fuelOutAt - Date.now()) / 1e3)}`;
   } else {
