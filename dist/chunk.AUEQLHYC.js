@@ -55476,6 +55476,7 @@ var DIG_FETCH_MAX_ATTEMPTS = 2;
 function digRetryDelayMs(e, attempt) {
   return 300 * attempt + Math.random() * 250;
 }
+var MINI_SYNC_COOLDOWN_SECONDS = 12;
 async function digFetchWithRetry(farmId) {
   let lastErr = null;
   for (let attempt = 1; attempt <= DIG_FETCH_MAX_ATTEMPTS; attempt++) {
@@ -55489,17 +55490,17 @@ async function digFetchWithRetry(farmId) {
       await new Promise((r) => setTimeout(r, digRetryDelayMs(e, attempt)));
     }
   }
-  if (lastErr && lastErr.status === 429) lastErr = Object.assign(new Error("Server is busy \u2014 try again in " + Math.max(5, Math.ceil(lastErr.retryAfter || 5)) + " seconds"), {
+  if (lastErr && lastErr.status === 429) lastErr = Object.assign(new Error("Server is busy \u2014 try again in " + Math.max(MINI_SYNC_COOLDOWN_SECONDS, Math.ceil(lastErr.retryAfter || MINI_SYNC_COOLDOWN_SECONDS)) + " seconds"), {
     status: 429,
-    retryAfter: Math.max(5, Math.ceil(lastErr.retryAfter || 5))
+    retryAfter: Math.max(MINI_SYNC_COOLDOWN_SECONDS, Math.ceil(lastErr.retryAfter || MINI_SYNC_COOLDOWN_SECONDS))
   });
   if (lastErr && !lastErr.status && lastErr instanceof TypeError) lastErr = new Error("Network problem \u2014 check your connection and try again");
   throw lastErr;
 }
 var miniSyncTimers = /* @__PURE__ */ new WeakMap();
 function miniSyncCooldownSeconds(err) {
-  if (err && err.status === 429) return Math.max(5, Math.ceil(err.retryAfter || 5));
-  return 5;
+  if (err && err.status === 429) return Math.max(MINI_SYNC_COOLDOWN_SECONDS, Math.ceil(err.retryAfter || MINI_SYNC_COOLDOWN_SECONDS));
+  return MINI_SYNC_COOLDOWN_SECONDS;
 }
 function miniSyncCooldown(btn, seconds) {
   if (!btn) return;
