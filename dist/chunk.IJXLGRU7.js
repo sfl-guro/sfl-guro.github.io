@@ -82776,6 +82776,8 @@ export {
   caveToolCostsOpen,
   caveToggleToolCosts,
   caveSetMatMode,
+  ensureExchangeRates,
+  flowerToUsd,
   __set_currentSeason,
   __set_cmOilTank,
   __set___deferredInitialRenderDone,

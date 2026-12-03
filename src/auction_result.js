@@ -1,4 +1,4 @@
-import { FLOWER_ICON, escapeHtml } from "./calculator.js";
+import { FLOWER_ICON, escapeHtml, flowerToUsd, ensureExchangeRates } from "./calculator.js";
 import { getIcon } from "./ui.js";
 import { SFL_COMMUNITY_PROXY_BASE } from "./prices.js";
 import { foldClock } from "./fold_clock.js";
@@ -103,6 +103,23 @@ function iconHtml(name, size) {
   return getIcon(name);
 }
 
+const GEM_USD_ANCHORS = [ [ 100, 1.29 ], [ 650, 6.49 ], [ 1350, 12.99 ], [ 2800, 25.99 ], [ 7400, 64.99 ], [ 15500, 129.99 ], [ 200000, 1299.99 ] ];
+
+function gemsToUsd(amount) {
+  const n = Number(amount);
+  if (!isFinite(n) || n <= 0) return null;
+  let anchor = GEM_USD_ANCHORS[0];
+  GEM_USD_ANCHORS.forEach(a => {
+    if (a[0] <= n) anchor = a;
+  });
+  return n * (anchor[1] / anchor[0]);
+}
+
+function usdTag(usd) {
+  if (usd == null || !isFinite(usd)) return "";
+  return ` <span class="ar-usd">($${usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })})</span>`;
+}
+
 function fmtNum(n) {
   const v = Number(n);
   if (!isFinite(v)) return "0";
@@ -198,8 +215,8 @@ function winnersHtml(a) {
   if (st.status === "pending") return `<div class="at-empty">The winners are still being picked. Try again in a few minutes.</div><div class="ar-actions">${guardHtml("ar-chip guro-frame", `data-ar-retry="${escapeHtml(a.id)}"`, "Check again")}</div>`;
   const rows = st.data.winners.map(w => {
     const bid = [];
-    if (w.s > 0) bid.push(`${FLOWER_ICON} ${fmtNum(w.s)}`);
-    Object.keys(w.i || {}).forEach(k => bid.push(`${iconHtml(k, 14)} ${fmtNum(w.i[k])}`));
+    if (w.s > 0) bid.push(`${FLOWER_ICON} ${fmtNum(w.s)}${usdTag(flowerToUsd(w.s))}`);
+    Object.keys(w.i || {}).forEach(k => bid.push(`${iconHtml(k, 14)} ${fmtNum(w.i[k])}${k === "Gem" ? usdTag(gemsToUsd(w.i[k])) : ""}`));
     return `<div class="ar-win guro-frame"><div class="ar-win-top"><span class="ar-win-rank">#${fmtNum(w.r)}</span><span class="ar-win-name">${escapeHtml(w.u || "Farm #" + w.f)}</span></div><div class="ar-win-stats"><span><b>Farm ID</b>${escapeHtml(String(w.f))}</span><span><b>Tickets</b>${fmtNum(w.t)}</span><span><b>EXP</b>${fmtNum(w.e)}</span>${bid.length ? `<span><b>Bid</b>${bid.join(" ")}</span>` : ""}</div></div>`;
   }).join("");
   return `<div class="ar-win-head">${fmtNum(st.data.winners.length)} winner${st.data.winners.length === 1 ? "" : "s"} · ${fmtNum(st.data.count)} bidders</div><div class="ar-wins">${rows || `<div class="at-empty">No winners were recorded.</div>`}</div>`;
@@ -429,6 +446,10 @@ export function mountAuctionResult(root) {
   if (!state.chapter) state.chapter = currentChapter().name;
   body.onclick = onClick;
   render();
+  const hadRate = flowerToUsd(1) != null;
+  ensureExchangeRates().then(() => {
+    if (!hadRate && body && flowerToUsd(1) != null) render();
+  });
   if (tickTimer) clearInterval(tickTimer);
   tickTimer = setInterval(tick, 1e3);
   loadSchedule(false);
