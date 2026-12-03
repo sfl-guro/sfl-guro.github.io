@@ -16581,6 +16581,7 @@ html body .guro-profile > .guro-profile-status, html body #farmPanelStatus{ disp
 #megastorePanel .ar-bid{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
 #auctionResultPanel .ar-bid b, #auctionResultPanel .ar-win-stats b,
 #megastorePanel .ar-bid b, #megastorePanel .ar-win-stats b{ font-weight:800; opacity:.7; margin-right:3px; }
+#auctionResultPanel .ar-usd{ font-weight:700; opacity:.75; }
 #auctionResultPanel .ar-time,
 #megastorePanel .ar-time{ opacity:.85; }
 #auctionResultPanel .ar-time.is-live,
