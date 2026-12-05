@@ -43,7 +43,7 @@ var PAGES = [{
   path: "/digging",
   label: "Desert Digging",
   root: "pageDigging",
-  load: () => import("./digging.SBHQ3FXQ.js")
+  load: () => import("./digging.36RCAW3O.js")
 }, {
   id: "cavesolver",
   path: "/cave-solver",
@@ -229,7 +229,7 @@ var PAGES = [{
   path: "/userguide",
   label: "User Guide",
   root: "pageUserGuide",
-  load: () => import("./userguide.DA7QZQRZ.js")
+  load: () => import("./userguide.3L4WHVJX.js")
 }, {
   id: "profile",
   path: "/profile",
