@@ -42,7 +42,11 @@ function findPlacements(shape, cells) {
       let ok = true;
       for (const p of cs) {
         const cell = cells[oy + p.y][ox + p.x];
-        if (cell.dug || cell.status === "guaranteed" || cell.status === "empty" || cell.status === "crab" || cell.status === "sand") {
+        if (cell.dug || cell.status === "empty" || cell.status === "crab" || cell.status === "sand") {
+          ok = false;
+          break;
+        }
+        if (cell.status === "guaranteed" && cell.predicted && cell.predicted.item && cell.predicted.item !== p.name) {
           ok = false;
           break;
         }
