@@ -33,6 +33,8 @@ import { renderMapPanel } from "./map.js";
 import { KEY_ICON_DATA } from "./npcgift_data.js";
 
 import { computeHiveSchedule, makeFlowerReadyResolver } from "./hive_schedule.js";
+import { WEATHER_ICON_DATA } from "./weather_icons.js";
+import { weatherOn, weatherEvents, windfallBonus, FRENZIED_FISH_WEATHER_RANKS, weatherPlanAverages, GREAT_FREEZE_PLOT_SHARE, TORNADO_DISABLED_SHARE, TORNADO_BUILDINGS, lureHoneyBonus, heavyRainsCropYield, unprotectedThreat, activeWeatherEvent, coveredByGuardian, itemCover, sunShowerWindows, floodWindows, WEATHER_ITEM_BY_EVENT, WEATHER_EVENT_NAMES, seasonAt, greatFreezeLock, tornadoDisabledBuildings } from "./weather.js";
 
 export const __getIconCache = new Map;
 
@@ -845,6 +847,11 @@ export const COIN_ICON = '<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUg
 
 Object.keys(GAME_ICON_DATA).forEach(name => {
   if (!BOOST_ICON_OVERRIDES[name] && !IMAGE_ICONS[name]) BOOST_ICON_OVERRIDES[name] = GAME_ICON_DATA[name];
+});
+
+Object.keys(WEATHER_ICON_DATA).forEach(name => {
+  IMAGE_ICONS[name] = WEATHER_ICON_DATA[name];
+  BOOST_ICON_OVERRIDES[name] = WEATHER_ICON_DATA[name];
 });
 
 [ "Instant Growth", "Tree Blitz", "Barnyard Rouse", "Greenhouse Guru", "Instant Gratification", "Petal Blessed", "Grease Lightning", "Salt Surge" ].forEach(name => {
@@ -4951,6 +4958,7 @@ function computeBoostedResourceStatsUncached(resourceName, baseYield, baseTimeSe
   const materialSwaps = [];
   const limitedTimeFactors = [];
   const haveSyncData = hasLimitedBoostSyncData();
+  if (resourceName !== "Salt") weatherFloodSlowFactor(windowSec).forEach(f => limitedTimeFactors.push(f));
   const perTierAddSum = tiered ? {} : null;
   if (tiered) RESOURCE_NODE_TIERS[resourceName].forEach(t => {
     perTierAddSum[t.key] = 0;
@@ -4995,10 +5003,10 @@ function computeBoostedResourceStatsUncached(resourceName, baseYield, baseTimeSe
     }
     if (b.yieldMult) multBonusSum += (b.yieldMult - 1) * coverageFraction;
     if (b.timeMult) {
-      if (b.limitedBoostName && haveSyncData && getLimitedBoostRemainingSec(b.limitedBoostName) > 0) {
+      if (b.limitedBoostName && haveSyncData && limitedRemainingForWindow(b.limitedBoostName, windowSec) > 0) {
         limitedTimeFactors.push({
           timeMult: b.timeMult,
-          remainingSec: getLimitedBoostRemainingSec(b.limitedBoostName)
+          remainingSec: limitedRemainingForWindow(b.limitedBoostName, windowSec)
         });
       } else {
         alwaysTimeMult *= b.timeMult;
@@ -5055,6 +5063,7 @@ function computeBoostedFruitStatsUncached(fruitName, baseYield, baseTimeSec, bas
   const totalNodes = nodeCountOverride != null ? nodeCountOverride : getFruitCount(fruitName);
   const limitedTimeFactors = [];
   const haveSyncData = hasLimitedBoostSyncData();
+  weatherFloodSlowFactor(windowSec).forEach(f => limitedTimeFactors.push(f));
   const budAddSum = {};
   active.forEach(b => {
     const coverageFraction = getBoostCoverageFraction(b, windowSec, haveSyncData);
@@ -5075,10 +5084,10 @@ function computeBoostedFruitStatsUncached(fruitName, baseYield, baseTimeSec, bas
     }
     if (b.yieldMult) multBonusSum += (b.yieldMult - 1) * coverageFraction;
     if (b.timeMult) {
-      if (b.limitedBoostName && haveSyncData && getLimitedBoostRemainingSec(b.limitedBoostName) > 0) {
+      if (b.limitedBoostName && haveSyncData && limitedRemainingForWindow(b.limitedBoostName, windowSec) > 0) {
         limitedTimeFactors.push({
           timeMult: b.timeMult,
-          remainingSec: getLimitedBoostRemainingSec(b.limitedBoostName)
+          remainingSec: limitedRemainingForWindow(b.limitedBoostName, windowSec)
         });
       } else {
         alwaysTimeMult *= b.timeMult;
@@ -5111,7 +5120,7 @@ const GREENHOUSE_GLOBAL_EXCLUDED_FROM_GRAPE = new Set([ "skill_rice_and_shine", 
 
 export const GRAPE_FRUIT_GLOBAL_BOOSTS = new Set([ "orchard_hourglass" ]);
 
-export const CROPS_GLOBAL_EXCLUDED_FROM_GREENHOUSE = new Set([ "sir_goldensnout", "gnome", "sparrow_shrine", "faction_wings", "autumns_embrace", "frozen_heart", "solflare_aegis", "blossom_ward", "bee_swarm", "sunshower", "power_hour" ]);
+export const CROPS_GLOBAL_EXCLUDED_FROM_GREENHOUSE = new Set([ "sir_goldensnout", "gnome", "sparrow_shrine", "faction_wings", "autumns_embrace", "frozen_heart", "solflare_aegis", "blossom_ward", "bee_swarm", "sunshower", "power_hour", "flood", "great_freeze", "tornado", "insect_plague" ]);
 
 const GRAPE_ONLY_CROPS_GLOBAL_BOOSTS = new Set([ "time_warp_totem", "super_totem", "bountiful_harvest" ]);
 
@@ -5141,10 +5150,11 @@ function computeBoostedGreenhouseStatsUncached(name, baseYield, baseTimeSec, nod
   active.forEach(b => {
     const coverageFraction = getBoostCoverageFraction(b, windowSec, haveSyncData);
     const budKey = b.isBud && b.budId ? b.budId : null;
-    const ghYieldAdd = b.yieldAdd && b.limitedBoostName === "Bountiful Harvest" && weatherGuardianDoubles(b, {
+    const ghBaseAdd = weatherModeNow && b.limitedBoostName === "Bountiful Harvest" ? simWeatherMode ? .4 : weatherBountifulNow : weatherModeNow && b.limitedBoostName === "Heavy Rains" ? weatherRainsNow : b.yieldAdd;
+    const ghYieldAdd = ghBaseAdd && b.limitedBoostName === "Bountiful Harvest" && weatherGuardianDoubles(b, {
       name: name,
       kind: "greenhouse"
-    }) ? b.yieldAdd * 2 : b.yieldAdd;
+    }) ? ghBaseAdd * 2 : ghBaseAdd;
     if (ghYieldAdd) {
       if (b.plotCap) {
         const fraction = totalNodes > 0 ? Math.min(totalNodes, b.plotCap) / totalNodes : 0;
@@ -5157,10 +5167,10 @@ function computeBoostedGreenhouseStatsUncached(name, baseYield, baseTimeSec, nod
     }
     if (b.yieldMult) multBonusSum += (b.yieldMult - 1) * coverageFraction;
     if (b.timeMult) {
-      if (b.limitedBoostName && haveSyncData && getLimitedBoostRemainingSec(b.limitedBoostName) > 0) {
+      if (b.limitedBoostName && haveSyncData && limitedRemainingForWindow(b.limitedBoostName, windowSec) > 0) {
         limitedTimeFactors.push({
           timeMult: b.timeMult,
-          remainingSec: getLimitedBoostRemainingSec(b.limitedBoostName)
+          remainingSec: limitedRemainingForWindow(b.limitedBoostName, windowSec)
         });
       } else {
         alwaysTimeMult *= b.timeMult;
@@ -5174,7 +5184,8 @@ function computeBoostedGreenhouseStatsUncached(name, baseYield, baseTimeSec, nod
   const budAddValues = Object.values(budAddSum);
   if (budAddValues.length) addSum += Math.max(...budAddValues);
   const totalBonusFraction = addSum / baseYield + multBonusSum;
-  const yieldVal = baseYield * (1 + totalBonusFraction);
+  const greenhousePlague = (name || "").toLowerCase() === "grape" ? 0 : .5 * weatherPlanFraction("insectPlague");
+  const yieldVal = baseYield * (1 + totalBonusFraction) * (1 - greenhousePlague);
   const cyclesForFactor = extraMult => 86400 / Math.max(1, baseTimeSec * alwaysTimeMult * extraMult);
   const blendedCyclesPerDay = blendCyclesPerDayForExpiry(cyclesForFactor, limitedTimeFactors, windowSec);
   const timeVal = blendedCyclesPerDay > 0 ? 86400 / blendedCyclesPerDay : Math.max(1, baseTimeSec * alwaysTimeMult);
@@ -5200,10 +5211,10 @@ function computeBoostedMachineTimeSec(baseTimeSec, windowSec) {
   const haveSyncData = hasLimitedBoostSyncData();
   getActiveBoostsForCropMachine().forEach(b => {
     if (!b.timeMult) return;
-    if (b.limitedBoostName && haveSyncData && getLimitedBoostRemainingSec(b.limitedBoostName) > 0) {
+    if (b.limitedBoostName && haveSyncData && limitedRemainingForWindow(b.limitedBoostName, windowSec) > 0) {
       limitedTimeFactors.push({
         timeMult: b.timeMult,
-        remainingSec: getLimitedBoostRemainingSec(b.limitedBoostName)
+        remainingSec: limitedRemainingForWindow(b.limitedBoostName, windowSec)
       });
     } else {
       alwaysTimeMult *= b.timeMult;
@@ -5335,13 +5346,14 @@ export function computeBoostedFlowerVarietyStats(varietyName, windowSec) {
   let expectedYield = 1;
   const limitedTimeFactors = [];
   const haveSyncData = hasLimitedBoostSyncData();
+  weatherFloodSlowFactor(windowSec).forEach(f => limitedTimeFactors.push(f));
   active.forEach(b => {
     const coverageFraction = getBoostCoverageFraction(b, windowSec, haveSyncData);
     if (b.flowerTimeMult) {
-      if (b.limitedBoostName && haveSyncData && getLimitedBoostRemainingSec(b.limitedBoostName) > 0) {
+      if (b.limitedBoostName && haveSyncData && limitedRemainingForWindow(b.limitedBoostName, windowSec) > 0) {
         limitedTimeFactors.push({
           timeMult: b.flowerTimeMult,
-          remainingSec: getLimitedBoostRemainingSec(b.limitedBoostName)
+          remainingSec: limitedRemainingForWindow(b.limitedBoostName, windowSec)
         });
       } else {
         alwaysTimeMult *= b.flowerTimeMult;
@@ -5411,6 +5423,9 @@ export function computeHiveStats(windowSec) {
     if (b.swarmChanceAdd) swarmChanceAddTotal += b.swarmChanceAdd * coverageFraction;
   });
   const swarmChance = Math.max(0, Math.min(1, BASE_SWARM_CHANCE * swarmChanceMult + swarmChanceAddTotal));
+  const beeFraction = weatherPlanFraction("beeMigration");
+  const floodFraction = weatherPlanFraction("flood");
+  if (beeFraction > 0 || floodFraction > 0) speed = speed + beeFraction * weatherPlanValue("beeMigration", .2) - .5 * floodFraction * speed;
   const timeToFullSec = 86400 / speed;
   const honeyPerHiveDay = honeyPerFill * speed;
   return {
@@ -6156,11 +6171,11 @@ const CORE_CROP_BOOSTS = [ {
   name: "Sunshower",
   scope: "global",
   target: null,
-  timeMult: .5,
-  seasons: [ "Winter", "Autumn" ],
+  timeMult: 1 / 1.3,
+  seasons: [ "Spring", "Winter" ],
   limitedBoostName: "Sunshower",
   syncDetected: true,
-  note: "Seasonal weather event (once a week) - 2x crop growth speed for 24h while active. Winter & Autumn only. Crops tab only - does NOT affect the Greenhouse. Auto-detected via farm sync."
+  note: "Weather event (Spring & Winter) - crops grow 1.3x faster for the day (1.6x with a Shade Cloth or the season Guardian placed, 2x with both). Crop plots only - not the Greenhouse. Auto-detected via farm sync."
 }, {
   id: "power_hour",
   name: "Power hour",
@@ -6177,52 +6192,52 @@ const CORE_CROP_BOOSTS = [ {
   scope: "global",
   target: null,
   yieldAdd: 1,
-  seasons: [ "Spring", "Summer" ],
+  seasons: [ "Summer", "Autumn", "Winter" ],
   limitedBoostName: "Bountiful Harvest",
   syncDetected: true,
-  note: "Seasonal event (once a week) - +1 harvest yield for 24h while active. Spring & Summer only. Also boosts Fruits and Greenhouse Rice/Olive/Grape. Auto-detected via farm sync."
+  note: "Weather event (Summer, Autumn & Winter) - +0.4 yield on every crop and fruit harvest (+0.8 with the season Guardian placed when it started). Also boosts Greenhouse crops. Auto-detected via farm sync."
 }, {
   id: "tornado",
   name: "Tornado",
   scope: "global",
   target: null,
   debuffLossMult: .5,
-  seasons: [ "Summer", "Autumn" ],
+  seasons: [ "Autumn" ],
   limitedBoostName: "Tornado",
   syncDetected: true,
   isDebuff: true,
   debuffStack: true,
   calendarKey: "tornado",
-  protectionItem: "Tornado Pinwheel",
-  note: "Seasonal weather event - destroys roughly half of your currently growing crop plots (picked at random) unless a Tornado Pinwheel is owned. Auto-detected via farm sync. Only affects the projected yield shown on the In Progress tab."
+  protectionItem: "Balk",
+  note: "Weather event (Autumn) - disables a share of your buildings for the day unless a Balk is placed or the Autumn Guardian was placed when it started. Auto-detected via farm sync."
 }, {
-  id: "tsunami",
-  name: "Tsunami",
+  id: "flood",
+  name: "Flood",
   scope: "global",
   target: null,
-  debuffLossMult: .5,
+  timeMult: 2,
   seasons: [ "Spring" ],
-  limitedBoostName: "Tsunami",
+  limitedBoostName: "Flood",
   syncDetected: true,
   isDebuff: true,
   debuffStack: true,
-  calendarKey: "tsunami",
-  protectionItem: "Mangrove",
-  note: "Seasonal weather event - destroys roughly half of your currently growing crop plots (picked at random) unless a Mangrove is owned. Auto-detected via farm sync. Only affects the projected yield shown on the In Progress tab."
+  calendarKey: "flood",
+  protectionItem: "Sandbag",
+  note: "Weather event (Spring) - halves the speed of crop plots, trees, fruit patches, flowers, oil and mines for the day (honey production too) unless a Sandbag is placed or the Spring Guardian was placed when it started. Auto-detected via farm sync."
 }, {
   id: "insect_plague",
   name: "Insect Plague",
   scope: "global",
   target: null,
   debuffLossMult: .5,
-  seasons: [ "Spring", "Summer" ],
+  seasons: [ "Summer" ],
   limitedBoostName: "Insect Plague",
   syncDetected: true,
   isDebuff: true,
   debuffStack: true,
   calendarKey: "insectPlague",
-  protectionItem: "Protective Pesticide",
-  note: "Seasonal event - destroys roughly half of your currently growing crop plots (picked at random) unless Protective Pesticide is owned. Auto-detected via farm sync. Only affects the projected yield shown on the In Progress tab."
+  protectionItem: "Pest Smoker",
+  note: "Weather event (Summer) - halves every crop harvest (applied last) unless a Pest Smoker is placed or the Summer Guardian was placed when it started. Auto-detected via farm sync."
 }, {
   id: "great_freeze",
   name: "Great Freeze",
@@ -6235,8 +6250,20 @@ const CORE_CROP_BOOSTS = [ {
   isDebuff: true,
   debuffStack: true,
   calendarKey: "greatFreeze",
-  protectionItem: "Thermal Stone",
-  note: "Seasonal weather event - destroys roughly half of your currently growing crop plots (picked at random) unless a Thermal Stone is owned. Auto-detected via farm sync. Only affects the projected yield shown on the In Progress tab."
+  protectionItem: "Thaw Stone",
+  note: "Weather event (Winter) - freezes a share of your crop plots so nothing can be planted in them for the day unless a Thaw Stone is placed or the Winter Guardian was placed when it started. Auto-detected via farm sync."
+}, {
+  id: "heavy_rains",
+  name: "Heavy Rains",
+  scope: "global",
+  target: null,
+  yieldAdd: -.2,
+  seasons: [ "Spring", "Autumn" ],
+  limitedBoostName: "Heavy Rains",
+  syncDetected: true,
+  calendarKey: "heavyRains",
+  protectionItem: "Merino Wool Insulation",
+  note: "Weather event (Spring & Autumn) - -0.2 yield per crop harvest. With Merino Wool Insulation placed it becomes +0.2, and with the season Guardian too +0.3 (0 without the item). Auto-detected via farm sync."
 }, {
   id: "summer_guardian",
   name: "Summer Guardian",
@@ -6244,7 +6271,7 @@ const CORE_CROP_BOOSTS = [ {
   target: null,
   season: "Summer",
   guardianSeason: "Summer",
-  note: "Built collectible - while active in Summer, doubles Bountiful Harvest's yield bonus and fully protects growing crops from Tornado & Insect Plague."
+  note: "Built collectible - placed at the start of a Summer event it doubles Bountiful Harvest's bonus (+0.8), boosts Bee Migration and Fish Frenzy and fully covers Insect Plague."
 }, {
   id: "autumn_guardian",
   name: "Autumn Guardian",
@@ -6252,7 +6279,7 @@ const CORE_CROP_BOOSTS = [ {
   target: null,
   season: "Autumn",
   guardianSeason: "Autumn",
-  note: "Built collectible - while active in Autumn, doubles Sunshower's speed bonus and fully protects growing crops from Tornado."
+  note: "Built collectible - placed at the start of an Autumn event it doubles Bountiful Harvest's bonus (+0.8), boosts Heavy Rains, Bee Migration and Fish Frenzy and fully covers Tornado."
 }, {
   id: "winter_guardian",
   name: "Winter Guardian",
@@ -6260,7 +6287,7 @@ const CORE_CROP_BOOSTS = [ {
   target: null,
   season: "Winter",
   guardianSeason: "Winter",
-  note: "Built collectible - while active in Winter, doubles Sunshower's speed bonus and fully protects growing crops from Great Freeze."
+  note: "Built collectible - placed at the start of a Winter event it doubles Bountiful Harvest's bonus (+0.8), raises Sunshower to 1.6x, boosts Fish Frenzy and fully covers Great Freeze."
 }, {
   id: "spring_guardian",
   name: "Spring Guardian",
@@ -6268,7 +6295,7 @@ const CORE_CROP_BOOSTS = [ {
   target: null,
   season: "Spring",
   guardianSeason: "Spring",
-  note: "Built collectible - while active in Spring, doubles Bountiful Harvest's yield bonus and fully protects growing crops from Tsunami & Insect Plague."
+  note: "Built collectible - placed at the start of a Spring event it raises Sunshower to 1.6x, boosts Heavy Rains, Bee Migration and Fish Frenzy and fully covers Flood."
 } ];
 
 CORE_CROP_BOOSTS.forEach(b => {
@@ -6703,7 +6730,7 @@ const SKILL_FISHING = [ {
   id: "skill_frenzied_fish",
   name: "Frenzied Fish",
   skillTier: 3,
-  note: "During Fish Frenzy: +1 fish, plus 50% chance of another +1"
+  note: "During Fish Frenzy: rank 1 60% chance of +1 fish, rank 2 +1 fish, rank 3 +1 fish and 20% chance of another +1 (calendar Fish Frenzy: +1/+2/+3 fish, 50% chance of another +1 on ranks 1-2)"
 }, {
   id: "skill_fishy_feast",
   name: "Fishy Feast",
@@ -9720,11 +9747,11 @@ const FRUIT_BOOSTS = [ {
   scope: "global",
   target: null,
   yieldAdd: 1,
-  seasons: [ "Spring", "Summer" ],
+  seasons: [ "Summer", "Autumn", "Winter" ],
   limitedBoostName: "Bountiful Harvest",
   syncDetected: true,
   hiddenFromOwnPanel: true,
-  note: "Seasonal event (once a week) - +1 harvest yield for 24h while active. Spring & Summer only. Auto-detected via farm sync. Toggle it from the Crops tab."
+  note: "Weather event (Summer, Autumn & Winter) - +0.4 yield on every fruit harvest (+0.8 with the season Guardian). Auto-detected via farm sync. Toggle it from the Crops tab."
 }, {
   id: "legendary_shrine_fruit",
   name: "Legendary Shrine (1d)",
@@ -12394,6 +12421,7 @@ export function weatherBoostAppliesToItem(b, itemName, kind) {
 }
 
 function weatherGuardianDoubles(b, ctx) {
+  if (weatherModeNow && !simWeatherMode) return false;
   if (!simWeatherMode) return isSeasonGuardianActive();
   if (!ctx || !isSimWeatherBoost(b)) return false;
   return simWeatherEligibleSeasons(b, ctx.name, ctx.kind).some(s => isBoostActive(SEASON_GUARDIAN_IDS[s]));
@@ -12406,8 +12434,11 @@ export function getActiveSeasonGuardianName() {
 
 export function getCropPlotSunshowerSpeedMultiplier() {
   if (!isBoostActive("sunshower")) return 1;
+  if (weatherModeNow) return weatherSunSpeedNow;
   return getActiveSeasonGuardianName() ? 4 : 2;
 }
+
+const WEATHER_PLAN_THREATS = new Set([ "insectPlague", "flood", "greatFreeze" ]);
 
 export function getActiveBoostsForCrop(cropName) {
   const base = BASE_CROPS[cropName];
@@ -12453,6 +12484,8 @@ export function getEffectiveYieldAdd(b, tier, cropName, ctx) {
   if (b.composterFertilizer && b.fertilizer) {
     add *= getFertilizerPotencyMult(b.fertilizer);
   }
+  if (weatherModeNow && b.limitedBoostName === "Bountiful Harvest") add = simWeatherMode ? .4 : weatherBountifulNow;
+  if (weatherModeNow && b.limitedBoostName === "Heavy Rains") add = weatherRainsNow;
   if (b.limitedBoostName === "Bountiful Harvest" && weatherGuardianDoubles(b, ctx || {
     name: cropName,
     kind: "crop"
@@ -12480,7 +12513,7 @@ export function boostAffectsYieldOrTime(b, itemName) {
 
 function computeBoostedCropStatsUncached(cropName, baseYield, baseTimeSec, plotCountOverride, windowSec, includeBeeSwarm, machineYield) {
   windowSec = windowSec || 86400;
-  const active = getActiveBoostsForCrop(cropName).filter(b => includeBeeSwarm || !b.beeSwarmStack && !b.debuffStack).filter(b => !machineYield || !b.plotCap && !b.composterFertilizer && b.id !== "hoot");
+  const active = getActiveBoostsForCrop(cropName).filter(b => includeBeeSwarm || !b.beeSwarmStack && (!b.debuffStack || weatherModeNow && !simWeatherMode && !!weatherAvgNow && WEATHER_PLAN_THREATS.has(b.calendarKey))).filter(b => !machineYield || !b.plotCap && !b.composterFertilizer && b.id !== "hoot");
   const cropTier = (BASE_CROPS[cropName] || {}).tier;
   let addSum = 0;
   let multBonusSum = 0;
@@ -12493,10 +12526,11 @@ function computeBoostedCropStatsUncached(cropName, baseYield, baseTimeSec, plotC
   const budAddSum = {};
   active.forEach(b => {
     const coverageFraction = getBoostCoverageFraction(b, windowSec, haveSyncData);
-    if (b.debuffLossMult && !(b.isDebuff && isSeasonGuardianActive())) {
+    if (b.debuffLossMult && (!weatherModeNow || b.calendarKey === "insectPlague" || b.calendarKey === "greatFreeze") && !(b.isDebuff && !weatherModeNow && isSeasonGuardianActive())) {
       const exactCropDestruction = b.calendarKey && b.calendarKey !== "insectPlague" && weatherDestructionSync.activeEvent === b.calendarKey ? weatherDestructionSync.byCrop[cropName] : null;
       if (!exactCropDestruction) {
-        debuffLossFraction = Math.max(debuffLossFraction, b.debuffLossMult * coverageFraction);
+        const lossMult = weatherModeNow && b.calendarKey === "greatFreeze" ? GREAT_FREEZE_PLOT_SHARE : b.debuffLossMult;
+        debuffLossFraction = Math.max(debuffLossFraction, lossMult * coverageFraction);
       }
     }
     const add = getEffectiveYieldAdd(b, cropTier, cropName);
@@ -12513,16 +12547,19 @@ function computeBoostedCropStatsUncached(cropName, baseYield, baseTimeSec, plotC
     }
     if (b.yieldMult) multBonusSum += (b.yieldMult - 1) * coverageFraction;
     if (b.timeMult) {
-      const effectiveTimeMult = b.limitedBoostName === "Sunshower" && weatherGuardianDoubles(b, {
+      const effectiveTimeMult = b.limitedBoostName === "Sunshower" && weatherModeNow ? 1 / (simWeatherMode ? weatherGuardianDoubles(b, {
+        name: cropName,
+        kind: "crop"
+      }) ? weatherClothNow ? 2 : 1.6 : weatherClothNow ? 1.6 : 1.3 : weatherSunSpeedNow) : b.limitedBoostName === "Sunshower" && weatherGuardianDoubles(b, {
         name: cropName,
         kind: "crop"
       }) ? b.timeMult * .5 : b.timeMult;
       if (b.plotCap) {
         aoeTimeBoosts.push(b);
-      } else if (b.limitedBoostName && haveSyncData && getLimitedBoostRemainingSec(b.limitedBoostName) > 0) {
+      } else if (b.limitedBoostName && haveSyncData && limitedRemainingForWindow(b.limitedBoostName, windowSec) > 0) {
         limitedTimeFactors.push({
           timeMult: effectiveTimeMult,
-          remainingSec: getLimitedBoostRemainingSec(b.limitedBoostName)
+          remainingSec: limitedRemainingForWindow(b.limitedBoostName, windowSec)
         });
       } else {
         globalTimeMult *= effectiveTimeMult;
@@ -13048,6 +13085,113 @@ let limitedBoostActiveState = {};
 
 export let calendarDebuffProtection = {};
 
+export let weatherModeNow = false;
+
+export let weatherSunSpeedNow = 1.3;
+
+export let weatherRainsNow = 0;
+
+export let weatherFrenzyNow = null;
+
+export let weatherAvgNow = null;
+
+export let weatherBountifulNow = .4;
+
+export let weatherClothNow = false;
+
+function weatherAvgRaw(name) {
+  if (!weatherModeNow || simWeatherMode || !weatherAvgNow) return null;
+  const entry = WEATHER_STATE_ENTRIES.find(x => x.name === name);
+  if (!entry) return null;
+  return weatherAvgNow[entry.key] || {
+    fraction: 0,
+    value: 0
+  };
+}
+
+function weatherAvgFor(name) {
+  const raw = weatherAvgRaw(name);
+  if (!raw) return null;
+  const toggles = BOOSTS.filter(b => b.limitedBoostName === name);
+  if (!toggles.length) return raw;
+  const selected = toggles.some(b => selectedBoosts.includes(b.id) && !isSeasonLocked(b));
+  if (!selected) return Object.assign({}, raw, {
+    fraction: 0
+  });
+  if (raw.fraction > 0) return raw;
+  return Object.assign({}, raw, {
+    fraction: 1,
+    forced: true
+  });
+}
+
+export function weatherPlanFraction(key) {
+  const entry = WEATHER_STATE_ENTRIES.find(x => x.key === key);
+  const avg = entry ? weatherAvgFor(entry.name) : null;
+  return avg ? avg.fraction : 0;
+}
+
+export function weatherPlanValue(key, fallback) {
+  const entry = WEATHER_STATE_ENTRIES.find(x => x.key === key);
+  const avg = entry ? weatherAvgFor(entry.name) : null;
+  if (!avg) return fallback;
+  if (avg.forced) return fallback;
+  return avg.value;
+}
+
+function limitedRemainingForWindow(name, windowSec) {
+  const avg = weatherAvgFor(name);
+  if (avg) return avg.fraction * (windowSec || 86400);
+  return getLimitedBoostRemainingSec(name);
+}
+
+function weatherFloodSlowFactor(windowSec) {
+  const f = weatherPlanFraction("flood");
+  return f > 0 ? [ {
+    timeMult: 2,
+    remainingSec: f * (windowSec || 86400)
+  } ] : [];
+}
+
+export function weatherBuildingFactor(buildingName) {
+  const f = weatherPlanFraction("tornado");
+  if (!f || !TORNADO_BUILDINGS.includes(buildingName)) return 1;
+  return 1 - TORNADO_DISABLED_SHARE * f;
+}
+
+export const WEATHER_STATE_ENTRIES = [ {
+  name: "Sunshower",
+  key: "sunshower"
+}, {
+  name: "Bountiful Harvest",
+  key: "bountifulHarvest"
+}, {
+  name: "Heavy Rains",
+  key: "heavyRains"
+}, {
+  name: "Insect Plague",
+  key: "insectPlague",
+  isDebuff: true
+}, {
+  name: "Flood",
+  key: "flood",
+  isDebuff: true
+}, {
+  name: "Tornado",
+  key: "tornado",
+  isDebuff: true
+}, {
+  name: "Great Freeze",
+  key: "greatFreeze",
+  isDebuff: true
+}, {
+  name: "Bee Migration",
+  key: "beeMigration"
+}, {
+  name: "Fish Frenzy",
+  key: "fishFrenzy"
+} ];
+
 export const CALENDAR_SEASONAL_BOOSTS = [ {
   name: "Sunshower",
   calendarKey: "sunshower",
@@ -13062,11 +13206,6 @@ export const CALENDAR_SEASONAL_BOOSTS = [ {
   durationMs: 24 * 60 * 60 * 1e3,
   isDebuff: true
 }, {
-  name: "Tsunami",
-  calendarKey: "tsunami",
-  durationMs: 24 * 60 * 60 * 1e3,
-  isDebuff: true
-}, {
   name: "Tornado",
   calendarKey: "tornado",
   durationMs: 24 * 60 * 60 * 1e3,
@@ -13076,6 +13215,15 @@ export const CALENDAR_SEASONAL_BOOSTS = [ {
   calendarKey: "greatFreeze",
   durationMs: 24 * 60 * 60 * 1e3,
   isDebuff: true
+}, {
+  name: "Flood",
+  calendarKey: "flood",
+  durationMs: 24 * 60 * 60 * 1e3,
+  isDebuff: true
+}, {
+  name: "Heavy Rains",
+  calendarKey: "heavyRains",
+  durationMs: 24 * 60 * 60 * 1e3
 } ];
 
 export function isCalendarSeasonalBoost(boost) {
@@ -13102,6 +13250,7 @@ function farmSyncGetCalendarBoostStatus(g, calendarKey, durationMs) {
 }
 
 function isDestructiveCalendarEventActive(calendar, key) {
+  if (weatherModeNow) return false;
   if (!calendar) return false;
   const entry = calendar[key];
   if (!entry) return false;
@@ -13115,7 +13264,6 @@ function isDestructiveCalendarEventActive(calendar, key) {
 
 function getActiveDestructiveWeatherEvent(calendar) {
   if (isDestructiveCalendarEventActive(calendar, "tornado")) return "tornado";
-  if (isDestructiveCalendarEventActive(calendar, "tsunami")) return "tsunami";
   if (isDestructiveCalendarEventActive(calendar, "greatFreeze")) return "greatFreeze";
   return null;
 }
@@ -13124,6 +13272,18 @@ export function computeDestroyedCropPlotIds(g) {
   const asObj = v => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const cropsBag = asObj(farmPanelField(g, "crops")) || {};
   const calendar = asObj(g && g.calendar);
+  if (weatherOn(g, Date.now())) {
+    const lock = greatFreezeLock(g, Date.now());
+    if (!lock) return {
+      activeEvent: null,
+      destroyedIds: new Set
+    };
+    return {
+      activeEvent: "greatFreeze",
+      destroyedIds: new Set(lock.plotIds.filter(id => cropsBag[id])),
+      frozen: true
+    };
+  }
   const activeEvent = getActiveDestructiveWeatherEvent(calendar);
   if (!activeEvent) return {
     activeEvent: null,
@@ -13188,7 +13348,40 @@ function farmSyncRefreshLimitedBoostActiveState(g) {
       durationMs: status.durationMs || entry.durationMs
     };
   });
-  CALENDAR_SEASONAL_BOOSTS.forEach(entry => {
+  weatherModeNow = weatherOn(g, now);
+  const weatherEntries = weatherModeNow ? WEATHER_STATE_ENTRIES : [];
+  if (weatherModeNow) {
+    const events = weatherEvents(g);
+    weatherEntries.forEach(entry => {
+      const ev = events.find(e => e.name === entry.key && e.startAt <= now && now < e.endAt);
+      const covered = !!ev && !!entry.isDebuff && !unprotectedThreat(g, entry.key, events, now);
+      const active = !!ev && !covered;
+      protection[entry.name] = covered;
+      state[entry.name] = {
+        active: active,
+        expiresAt: active ? ev.endAt : 0,
+        startedAt: active ? ev.startAt : 0,
+        durationMs: 24 * 60 * 60 * 1e3
+      };
+    });
+    const frenzy = windfallBonus(g, "fishFrenzy", events, now);
+    weatherFrenzyNow = frenzy.amount > 0 ? frenzy : null;
+    weatherAvgNow = weatherPlanAverages(g);
+    const placedItem = n => (g && g.collectibles ? (g.collectibles[n] || []) : []).some(p => p && p.coordinates);
+    const rawValue = (key, fb) => weatherAvgNow && weatherAvgNow[key] && weatherAvgNow[key].durSum > 0 ? weatherAvgNow[key].value : fb;
+    weatherClothNow = placedItem("Shade Cloth");
+    weatherSunSpeedNow = rawValue("sunshower", weatherClothNow ? 1.6 : 1.3);
+    weatherRainsNow = rawValue("heavyRains", placedItem("Merino Wool Insulation") ? .2 : -.2);
+    weatherBountifulNow = rawValue("bountifulHarvest", .4);
+  } else {
+    weatherSunSpeedNow = 1.3;
+    weatherRainsNow = 0;
+    weatherFrenzyNow = null;
+    weatherAvgNow = null;
+    weatherBountifulNow = .4;
+    weatherClothNow = false;
+  }
+  CALENDAR_SEASONAL_BOOSTS.filter(entry => !weatherModeNow && entry.name !== "Flood" && entry.name !== "Heavy Rains").forEach(entry => {
     const status = farmSyncGetCalendarBoostStatus(g, entry.calendarKey, entry.durationMs);
     const suppressed = entry.isDebuff && status.protectedFlag;
     protection[entry.name] = status.protectedFlag;
@@ -13235,6 +13428,10 @@ function limitedBoostCoverageFraction(bareName, windowSec) {
 }
 
 export function getBoostCoverageFraction(b, windowSec, haveSyncData) {
+  if (b && b.limitedBoostName) {
+    const avg = weatherAvgFor(b.limitedBoostName);
+    if (avg) return avg.fraction;
+  }
   if (!b || !b.limitedBoostName || !haveSyncData) return 1;
   const remainingSec = getLimitedBoostRemainingSec(b.limitedBoostName);
   if (remainingSec > 0) return Math.max(0, Math.min(1, remainingSec / (windowSec || 86400)));
@@ -16115,7 +16312,7 @@ export function applyFarmBoostsOnly(json) {
   BOOSTS.forEach(b => {
     if (b.source === "skill") return;
     if (b.limitedBoostName) {
-      if (getLimitedBoostRemainingSec(b.limitedBoostName) > 0 && !freshBoostIds.includes(b.id)) freshBoostIds.push(b.id);
+      if ((weatherAvgRaw(b.limitedBoostName) ? weatherAvgRaw(b.limitedBoostName).fraction * 86400 : getLimitedBoostRemainingSec(b.limitedBoostName)) > 0 && !freshBoostIds.includes(b.id)) freshBoostIds.push(b.id);
       return;
     }
     const bareName = (b.name || "").replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase();
@@ -29191,6 +29388,7 @@ export function computeGuideResourceFallback(name) {
 }
 
 export function computeDailyProfitProjection(card, cycleCount) {
+  if (card.tornadoBuilding) cycleCount = cycleCount * weatherBuildingFactor(card.tornadoBuilding);
   const effectiveName = card.displayName || card.name;
   const marketId = farmPanelGetMarketId(effectiveName);
   const useAverage = !!card.displayName || dailyProfitCalcMode !== "live";
@@ -32339,6 +32537,10 @@ const FRENZIED_FISH_CRIT = [ 50, 50, 0 ];
 export function getFrenziedFishInfo() {
   if (!isSkillActive("skill_frenzied_fish")) return null;
   const i = Math.min(Math.max(getAscensionRank("skill_frenzied_fish"), 1), 3) - 1;
+  if (weatherModeNow) return {
+    flat: FRENZIED_FISH_WEATHER_RANKS.flat[i],
+    crit: FRENZIED_FISH_WEATHER_RANKS.crit[i]
+  };
   return {
     flat: FRENZIED_FISH_FLAT[i],
     crit: FRENZIED_FISH_CRIT[i]
@@ -32414,7 +32616,10 @@ export function fishCatchYieldMult(tier) {
   if (tier === "basic") mult += caveSkillValue("skill_fishy_chance") / 100;
   if (tier === "advanced") mult += caveSkillValue("skill_fishy_roll") / 100;
   if (tier === "expert") mult += caveSkillValue("skill_fishy_gamble") / 100;
-  if (fishFrenzyOn) mult += getFrenziedFishExtra();
+  if (weatherModeNow && !simWeatherMode) {
+    const frenzyShare = fishFrenzyOn ? 1 : weatherPlanFraction("fishFrenzy");
+    if (frenzyShare > 0) mult += frenzyShare * (weatherPlanValue("fishFrenzy", .4) + getFrenziedFishExtra());
+  } else if (fishFrenzyOn) mult += getFrenziedFishExtra();
   if (typeof fishingBoostYieldAdd === "function") mult += fishingBoostYieldAdd(tier);
   return mult;
 }

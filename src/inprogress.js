@@ -1,8 +1,10 @@
 import { withAnimalFeedContext, ANIMAL_FEED_CHOICES, ICONS, NPC_ICONS, ALL_ANIMAL_PRODUCTS, ANIMAL_BASE_CYCLE_SEC, ANIMAL_DATA, ANIMAL_XP_THRESHOLDS, ANIMAL_PRODUCT_LOOKUP, ASCENSION_RANK_DATA, BAIT_RECIPES, BASE_CROPS, BASE_FRUITS, BASE_GREENHOUSE, BASE_STOCK_TOOLS, BEE_SWARM_ICON, BOOSTS, CALENDAR_SEASONAL_BOOSTS, COIN_ICON, COOKING_BUILDINGS, COOKING_BUILDING_ICONS, COOKING_CAKE_DISHES, COOKING_FOOD_IMAGES, COOKING_RECIPES, CRIMSTONE_KNOWN_IDS, CROPS_GLOBAL_EXCLUDED_FROM_GREENHOUSE, CROP_AOE_RANKS, CROP_HARVEST_SEC, CROP_KNOWN_IDS, CROP_PRNG_EXCLUDE, FARM_LEVEL_NODES, FARM_PANEL_SCROLL_IDLE_MS, FEED_LABELS, FERMENTATION_BAIT_FAMILIES, FERMENTATION_SPICE_KNOWN_IDS, FERMENTATION_STATIC_RECIPES, FISH_AGING_KNOWN_IDS, FISH_SALT_DATA, FLOWER_ICON, FLOWER_SEEDS, FLOWER_VARIETIES, FOOD_KNOWN_IDS, FRUIT_KNOWN_IDS, FRUIT_PRNG_EXCLUDE, GAMESTATE_SECTION_KEYS, GEM_ICON, GOLD_KNOWN_IDS, IMAGE_ICONS, IRON_KNOWN_IDS, MUTANT_TYPE_EMOJI, OIL_BONUS_DROP_AMOUNT, OIL_SINGLE_HARVEST_BASE, PATCH_FRUIT_ONLY_GLOBAL_BOOSTS_EXCLUDED_FROM_GREENHOUSE, RCM_GREENHOUSE_ICON_HTML, REQUIRED_FOOD_QTY_MAP, RESOURCE_DATA, RESOURCE_NODE_TIERS, SALT_BASE_CHARGE_CAP, SALT_BASE_TIME_SEC, SALT_BASE_YIELD, SALT_KNOWN_ID, SPICE_RECIPES, SPICE_STATIC_RECIPES, STONE_KNOWN_IDS, SYNODIC_MONTH_DAYS, TREE_KNOWN_IDS, __farmPanelSaveGameStateHandle, __gameStateSectionLenSigs, __set___farmPanelSaveGameStateHandle, __set___gameStateSectionLenSigs, allResourceBudBoostEntries, applyFarmBoostsOnly, applyFarmSkillsOnly, coinPerFlower, coinsToFlower, computeAgedFishFigures, computeAnimalFeedFigures, computeAnimalRealProgress, computeAnimalTypeFigures, computeAnimalYieldsForLevel, computeBoostedCropStats, computeBoostedStock, computeBoostedFlowerVarietyStats, computeBoostedFruitStats, computeBoostedGreenhouseStats, computeBoostedLavaPitStats, computeBoostedResourceStats, computeComposterFigures, composterRollWorms, BASE_COMPOSTERS, previewSeason, computeDestroyedCropPlotIds, computeHiveStats, computeHoneyRestockBreakdown, computeQtyRestockGems, computeSpiceFigures, currentSeason, escapeHtml, farmIdPromptStartSync, farmSyncExtractBudTraits, farmSyncExtractGameState, farmSyncExtractPetTraits, farmSyncFindBagByNameHeuristic, farmSyncGetAnimalRecords, farmSyncGetCoords, farmSyncGetPetRecords, farmSyncPickActivePlacedInstances, feePercent, fmt, fmtAnimal, fmtAnimalCost, fullMoonSeedStockQty, getActiveAnimalBoosts, getActiveBoostsForHive, getActiveFeedInfo, getActiveSaltRechargeMult, getActiveSaltYieldBonus, getActiveSeasonGuardianName, getAnimalLevelFromXp, animalProduceMarkCount, animalNextClaimLevel, getAscensionRank, getBeeSwarmPerSwarmYield, getCurrentChapterMutantSet, getCurrentChapterName, getEffectiveYieldAdd, getNodeIconHtml, getNodeLabel, getPowerHourWindow, getSpiceLickDurationHarvests, getTruffleSeasoningSleeps, getSpiceEffectForAnimalType, isBoostActive, isCropInSeason, isOvernightGroundCrop, isSkillActive, onDeferredInitialRenderDone, parseYieldBoostAmount, resourceBuds, saltSculptureLevel, sculptureEffects, sflPrngChance, syncCookingCountsFromInventory, withBoostEvalAt } from "./calculator.js";
 
+import { weatherModeNow } from "./calculator.js";
 import { CONFIRM_ICON } from "./confirm_icon.js";
 
 import { computeHiveSchedule, makeFlowerReadyResolver, HIVE_FULL_RAW } from "./hive_schedule.js";
+import { weatherOn, weatherEvents, windfallBonus, heavyRainsCropYield, unprotectedThreat, tornadoDisabledBuildings, isBuildingDisabled, greatFreezeLock } from "./weather.js";
 
 import { findLivePriceForName, SFL_COMMUNITY_PROXY_BASE, SFL_NFT_PRICE_API, SFL_PROXY_BASE, computeRestockCost24h, cookingCostMode, cookingIngredientUnitCostCoins, fishSaltCostFlower, getActiveShrineDailyCostStable, getItemCostByName, getRestockGemCost, restocksForMode, getSpiceCostPerUseFlower, hasFreeSaltRakeCost, honeyCostFlowerForSpiceRack, marketItems, pickledVegCost, refinedSaltUnitCostFlower, saltCostFlowerForSpiceRack } from "./prices.js";
 
@@ -1754,6 +1756,102 @@ function farmPanelTruncate4(x) {
 
 const FARM_PANEL_GAME_YIELD_ORDER = [ "Power hour", "Peeled Potato", "Potent Potato", "Stellar Sunflower", "Radical Radish", "Cabbage Boy", "Cabbage Girl", "Karkinos", "Pablo The Bunny", "Foliant", "Purple Trail", "Maximus", "Eggplant Onesie", "Giant Artichoke", "Giant Yam", "Tofu Mask", "Corn Onesie", "Corn Silk Hair", "Sickle", "Sheaf of Plenty", "Giant Kale", "Blossom Ward", "Frozen Heart", "Infernal Pitchfork", "Legendary Shrine", "Faction Wings", "Bud", "Resource BUD", "Hoot", "Poppy", "Freya Fox", "Lab Grown Carrot", "Lab Grown Pumpkin", "Lab Grown Radish", "Soybliss", "Young Farmer", "Experienced Farmer", "Old Farmer", "Acre Farm", "Hectare Farm", "Giant Onion" ];
 
+let farmPanelWeatherG = null;
+
+const FP_ANIMAL_BUILDING = {
+  chicken: "Hen House",
+  cow: "Barn",
+  sheep: "Barn",
+  pig: "Pigpen"
+};
+
+export function farmPanelTornadoBuildingOf(row) {
+  if (row.isCookingCard) return row.cookingBuilding;
+  if (row.isComposterCard) return row.composterName;
+  if (row.isCropMachineCard) return "Crop Machine";
+  if (row.isAnimalMerged) return FP_ANIMAL_BUILDING[String(row.typeKey || "").toLowerCase()] || null;
+  return null;
+}
+
+function farmPanelDisabledBuildingNames(g) {
+  const now = Date.now();
+  const picked = tornadoDisabledBuildings(g, now);
+  const names = [];
+  picked.forEach(p => {
+    if (!names.includes(p.name) && isBuildingDisabled(g, p.name, undefined, now)) names.push(p.name);
+  });
+  return names;
+}
+
+export function farmPanelRenderWeatherNotice() {
+  const g = farmPanelWeatherG;
+  if (!g) return "";
+  const now = Date.now();
+  if (!weatherOn(g, now)) return "";
+  const parts = [];
+  const lock = greatFreezeLock(g, now);
+  if (lock) {
+    const crops = farmPanelField(g, "crops") || {};
+    const frozen = lock.plotIds.filter(id => crops[id]).length;
+    parts.push(`${IMAGE_ICONS["Thaw Stone"] ? `<img src="${IMAGE_ICONS["Thaw Stone"]}" style="width:14px;height:14px;vertical-align:-2px;image-rendering:pixelated;margin-right:3px;">` : "❄️"}<b>Great Freeze</b> — ${frozen} crop plot${frozen === 1 ? "" : "s"} frozen (can't plant or harvest) until ${new Date(lock.event.endAt).toLocaleString()}. Place a Thaw Stone to cover the next one.`);
+  }
+  const disabled = farmPanelDisabledBuildingNames(g);
+  if (disabled.length) {
+    const tornado = unprotectedThreat(g, "tornado", weatherEvents(g), now);
+    parts.push(`${IMAGE_ICONS["Balk"] ? `<img src="${IMAGE_ICONS["Balk"]}" style="width:14px;height:14px;vertical-align:-2px;image-rendering:pixelated;margin-right:3px;">` : "🌪️"}<b>Tornado</b> — disabled until ${tornado ? new Date(tornado.endAt).toLocaleString() : "it ends"}: ${disabled.map(escapeHtml).join(", ")}. Disabled buildings work as if not placed.`);
+  }
+  if (!parts.length) return "";
+  return `<div class="farm-panel-empty" style="text-align:left;">${parts.join("<br>")}</div>`;
+}
+
+function farmPanelWeatherYieldCtx(g, atTime) {
+  const now = Date.now();
+  const at = Math.max(typeof atTime === "number" ? atTime : now, now);
+  if (!weatherOn(g, at)) return {
+    on: false
+  };
+  const events = weatherEvents(g);
+  return {
+    on: true,
+    bountiful: windfallBonus(g, "bountifulHarvest", events, at),
+    rains: heavyRainsCropYield(g, events, at),
+    plague: !!unprotectedThreat(g, "insectPlague", events, at)
+  };
+}
+
+function farmPanelApplyWeatherBonuses(wx, amount, boosts) {
+  if (wx.bountiful.amount) {
+    amount = Math.round((amount + wx.bountiful.amount) * 1e4) / 1e4;
+    boosts.push({
+      name: wx.bountiful.guardian || "Bountiful Harvest",
+      valueText: `+${fmt(wx.bountiful.amount)} yield`
+    });
+  }
+  return amount;
+}
+
+function farmPanelApplyHeavyRains(wx, amount, boosts) {
+  if (wx.rains.amount) {
+    amount = Math.round((amount + wx.rains.amount) * 1e4) / 1e4;
+    boosts.push({
+      name: "Heavy Rains",
+      valueText: `${wx.rains.amount > 0 ? "+" : ""}${fmt(wx.rains.amount)} yield`
+    });
+  }
+  return amount;
+}
+
+function farmPanelApplyPlague(wx, amount, boosts) {
+  if (wx.plague) {
+    amount *= .5;
+    boosts.push({
+      name: "Insect Plague",
+      valueText: "×0.5 yield"
+    });
+  }
+  return amount;
+}
+
 export function farmPanelComputeExactCropYield(json, g, cropName, plot, counter, isGreenhouse, atTime, opts) {
   const critRoll = args => opts && opts.crits ? !!opts.crits[args.criticalHitName] : sflPrngChance(args);
   const lastInfo = farmPanelGetLastInfo();
@@ -2077,23 +2175,30 @@ export function farmPanelComputeExactCropYield(json, g, cropName, plot, counter,
       amount += x.st.v;
     });
   }
-  if (isBoostActive("insect_plague")) {
-    amount *= .5;
-    boosts.push({
-      name: "Insect Plague",
-      valueText: "×0.5 yield"
-    });
-  }
-  if (isBoostActive("bountiful_harvest")) {
-    const bountifulDoubled = !!getActiveSeasonGuardianName();
-    if (steps) {
-      amount += 1;
-      if (bountifulDoubled) amount += 1;
-    } else amount += bountifulDoubled ? 2 : 1;
-    boosts.push({
-      name: "Bountiful Harvest",
-      valueText: bountifulDoubled ? "+2 yield" : "+1 yield"
-    });
+  const weatherCtx = farmPanelWeatherYieldCtx(g, atTime);
+  if (weatherCtx.on) {
+    amount = farmPanelApplyWeatherBonuses(weatherCtx, amount, boosts);
+    amount = farmPanelApplyHeavyRains(weatherCtx, amount, boosts);
+    if (!isGreenhouse) amount = farmPanelApplyPlague(weatherCtx, amount, boosts);
+  } else {
+    if (isBoostActive("insect_plague")) {
+      amount *= .5;
+      boosts.push({
+        name: "Insect Plague",
+        valueText: "×0.5 yield"
+      });
+    }
+    if (isBoostActive("bountiful_harvest")) {
+      const bountifulDoubled = !!getActiveSeasonGuardianName();
+      if (steps) {
+        amount += 1;
+        if (bountifulDoubled) amount += 1;
+      } else amount += bountifulDoubled ? 2 : 1;
+      boosts.push({
+        name: "Bountiful Harvest",
+        valueText: bountifulDoubled ? "+2 yield" : "+1 yield"
+      });
+    }
   }
   let seedReward = null;
   if (!isGreenhouse && !(opts && opts.noSeedDrop) && Number.isFinite(farmId) && farmId > 0 && itemId) {
@@ -2126,7 +2231,7 @@ export function farmPanelComputeExactCropYield(json, g, cropName, plot, counter,
   };
 }
 
-export function farmPanelComputeExactFruitYield(json, g, fruitName, counter, isGreenhouse, patchFertiliserName) {
+export function farmPanelComputeExactFruitYield(json, g, fruitName, counter, isGreenhouse, patchFertiliserName, fruitAtTime) {
   const lastInfo = farmPanelGetLastInfo();
   const farmId = Number(lastInfo.id);
   const itemId = FRUIT_KNOWN_IDS[fruitName];
@@ -2185,7 +2290,10 @@ export function farmPanelComputeExactFruitYield(json, g, fruitName, counter, isG
       valueText: `+${fmt(budAdd)} yield`
     });
   }
-  if (isBoostActive("bountiful_harvest")) {
+  const fruitWeather = farmPanelWeatherYieldCtx(g, fruitAtTime);
+  if (fruitWeather.on) {
+    amount = farmPanelApplyWeatherBonuses(fruitWeather, amount, boosts);
+  } else if (isBoostActive("bountiful_harvest")) {
     const bountifulDoubled = !!getActiveSeasonGuardianName();
     amount += bountifulDoubled ? 2 : 1;
     boosts.push({
@@ -2201,7 +2309,7 @@ export function farmPanelComputeExactFruitYield(json, g, fruitName, counter, isG
 
 export function farmPanelComputeExactGreenhouseYield(json, g, plantName, counter, potFertiliserName, atTime) {
   const isFruit = plantName === "Grape";
-  const base = isFruit ? farmPanelComputeExactFruitYield(json, g, plantName, counter, true) : farmPanelComputeExactCropYield(json, g, plantName, null, counter, true, atTime);
+  const base = isFruit ? farmPanelComputeExactFruitYield(json, g, plantName, counter, true, undefined, atTime) : farmPanelComputeExactCropYield(json, g, plantName, null, counter, true, atTime);
   let amount = base.amount;
   const boosts = base.boosts.slice();
   const generic = farmPanelSumCatalogBoosts(b => b.scope === "greenhouse" && b.target === plantName || b.category === "greenhouse" && b.scope === "global", new Set([ "skill_greenhouse_gamble", "antique_dress", "apply_greenhouse_goodie", "power_hour_greenhouse" ]));
@@ -2271,6 +2379,8 @@ export function farmPanelComputeExactGreenhouseYield(json, g, plantName, counter
       });
     }
   }
+  const ghWeather = farmPanelWeatherYieldCtx(g, atTime);
+  if (ghWeather.on && !isFruit) amount = farmPanelApplyPlague(ghWeather, amount, boosts);
   return {
     amount: Math.round(amount * 1e4) / 1e4,
     boosts: boosts
@@ -2486,6 +2596,7 @@ function farmPanelComputeInProgressRaw(json, opts) {
   const mapPickNo = new Map;
   const mapAutoNo = new Map;
   const g = farmSyncExtractGameState(json);
+  farmPanelWeatherG = g;
   const now = Date.now();
   const rows = [];
   farmPanelAnimalYieldGroupsByType = {};
@@ -2556,7 +2667,7 @@ function farmPanelComputeInProgressRaw(json, opts) {
       let exactAmount = null;
       let exactBoosts = null;
       let seedReward = null;
-      if (isWeatherDestroyedPlot) {
+      if (isWeatherDestroyedPlot && !cropWeatherDestruction.frozen) {
         exactAmount = 0;
         exactBoosts = [ {
           name: cropWeatherDestructionLabel || "Weather Event",
@@ -2581,7 +2692,7 @@ function farmPanelComputeInProgressRaw(json, opts) {
             const predictedReadyAt = remainingSec != null ? now + remainingSec * 1e3 : now;
             r = fpYieldAt("crop", predictedReadyAt, () => farmPanelComputeExactCropYield(json, g, name, plot, counter, false, predictedReadyAt));
           } else if (kind === "fruit") {
-            r = fpYieldAt("fruit", remainingSec != null ? now + remainingSec * 1e3 : now, () => farmPanelComputeExactFruitYield(json, g, name, counter, false, plot && plot.fertiliser && plot.fertiliser.name));
+            r = fpYieldAt("fruit", remainingSec != null ? now + remainingSec * 1e3 : now, () => farmPanelComputeExactFruitYield(json, g, name, counter, false, plot && plot.fertiliser && plot.fertiliser.name, remainingSec != null ? now + remainingSec * 1e3 : now));
           } else if (kind === "greenhouse") {
             r = fpYieldAt("greenhouse", remainingSec != null ? now + remainingSec * 1e3 : now, () => farmPanelComputeExactGreenhouseYield(json, g, name, counter, plot && plot.fertiliser && plot.fertiliser.name, remainingSec != null ? now + remainingSec * 1e3 : now));
           }
@@ -2595,6 +2706,10 @@ function farmPanelComputeInProgressRaw(json, opts) {
           exactBoosts = null;
         }
       }
+      if (isWeatherDestroyedPlot && cropWeatherDestruction.frozen) exactBoosts = [ {
+        name: cropWeatherDestructionLabel || "Great Freeze",
+        valueText: "Plot frozen — can't harvest or plant until it ends"
+      } ].concat(exactBoosts || []);
       const actualAmount = exactAmount != null ? exactAmount : storedAmount;
       const actualBoosts = exactAmount != null ? exactBoosts : null;
       const harvestsLeft = kind === "fruit" && job && typeof job.harvestsLeft === "number" ? job.harvestsLeft : undefined;
@@ -6489,7 +6604,7 @@ function farmPanelRenderNodeYieldBoostList(row, summary, produceIcon) {
   const yieldHtmlParts = (summary || []).map(b => {
     const guardianNote = b.name === "Bountiful Harvest" && guardianName ? ` <span class="boost-mult-note">(doubled by ${getBoostIcon(guardianName)}${escapeHtml(guardianName)})</span>` : "";
     const appliedNote = farmPanelNoteText(b.applied);
-    return `<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b>${guardianNote} <span class="boost-total-value">+${fmt(b.total)}</span>${produceIcon}${appliedNote}</div>`;
+    return `<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b>${guardianNote} <span class="boost-total-value">${b.total < 0 ? "-" : "+"}${fmt(Math.abs(b.total))}</span>${produceIcon}${appliedNote}</div>`;
   });
   const seenTime = new Set;
   const timeBoostSources = (row.activeBoosts || []).concat(row.exactTimeBoosts || []);
@@ -7232,6 +7347,14 @@ function farmPanelDailyHarvestKind(name) {
 }
 
 export function farmPanelRenderInProgressRow(row) {
+  const html = farmPanelRenderInProgressRowBase(row);
+  const bName = farmPanelWeatherG && weatherOn(farmPanelWeatherG, Date.now()) ? farmPanelTornadoBuildingOf(row) : null;
+  if (!bName || !isBuildingDisabled(farmPanelWeatherG, bName, undefined, Date.now())) return html;
+  const strip = `<span class="harvest-badge" style="display:block;background:rgba(214,80,80,0.18);color:#a12626;margin:4px 0;">🌪️ ${escapeHtml(bName)} disabled by the Tornado — works as if not placed</span>`;
+  return html.replace(/^(\s*<[^>]+>)/, `$1${strip}`);
+}
+
+function farmPanelRenderInProgressRowBase(row) {
   if (row.isAnimalMerged) return farmPanelRenderAnimalMergedCard(row);
   if (row.isComposterCard) return farmPanelRenderComposterCard(row);
   if (row.isHoneyCard) return farmPanelRenderHoneyCard(row);
@@ -7273,17 +7396,23 @@ export function farmPanelRenderInProgressRow(row) {
   }
   if (row.weatherDestroyedCount > 0) {
     const destroyedIcon = row.weatherDestroyedEvent ? IMAGE_ICONS[row.weatherDestroyedEvent] : null;
-    badgeHtml += `<span class="harvest-badge" style="background:rgba(214,80,80,0.18);color:#a12626;">${destroyedIcon ? `<img src="${destroyedIcon}" style="width:12px;height:12px;vertical-align:-2px;image-rendering:pixelated;margin-right:2px;">` : "🌊"} ${row.weatherDestroyedCount} destroyed by ${escapeHtml(row.weatherDestroyedEvent || "weather event")}</span>`;
+    badgeHtml += `<span class="harvest-badge" style="background:rgba(214,80,80,0.18);color:#a12626;">${destroyedIcon ? `<img src="${destroyedIcon}" style="width:12px;height:12px;vertical-align:-2px;image-rendering:pixelated;margin-right:2px;">` : "🌊"} ${row.weatherDestroyedCount} ${weatherModeNow ? "frozen by" : "destroyed by"} ${escapeHtml(row.weatherDestroyedEvent || "weather event")}</span>`;
   }
   (row.activeBoosts || []).forEach(b => {
-    if (b.limitedBoostName === "Sunshower" || b.limitedBoostName === "Bountiful Harvest" || b.limitedBoostName === "Power hour") {
+    if (b.limitedBoostName === "Sunshower" || b.limitedBoostName === "Bountiful Harvest" || b.limitedBoostName === "Heavy Rains" || b.limitedBoostName === "Power hour") {
       const icon = IMAGE_ICONS[b.name];
       badgeHtml += `<span class="harvest-badge" style="background:rgba(255,196,0,0.18);color:#8a6300;">${icon ? `<img src="${icon}" style="width:12px;height:12px;vertical-align:-2px;image-rendering:pixelated;margin-right:2px;">` : "🌦️"} ${escapeHtml(b.name)} active</span>`;
     }
     if (b.isDebuff) {
       const icon = IMAGE_ICONS[b.name];
       const lossPct = Math.round((b.debuffLossMult || .5) * 100);
-      badgeHtml += `<span class="harvest-badge" style="background:rgba(214,80,80,0.18);color:#a12626;">${icon ? `<img src="${icon}" style="width:12px;height:12px;vertical-align:-2px;image-rendering:pixelated;margin-right:2px;">` : "⚠️"} ${escapeHtml(b.name)} ~${lossPct}% plots destroyed</span>`;
+      const wxText = weatherModeNow ? {
+        insectPlague: "harvest ×0.5",
+        flood: "speed ×0.5",
+        tornado: "buildings disabled",
+        greatFreeze: "plots frozen"
+      }[b.calendarKey] || "active" : `~${lossPct}% plots destroyed`;
+      badgeHtml += `<span class="harvest-badge" style="background:rgba(214,80,80,0.18);color:#a12626;">${icon ? `<img src="${icon}" style="width:12px;height:12px;vertical-align:-2px;image-rendering:pixelated;margin-right:2px;">` : "⚠️"} ${escapeHtml(b.name)} ${wxText}</span>`;
     }
   });
   const tierEntries = row.tierCounts ? Object.entries(row.tierCounts) : [];

@@ -225,6 +225,7 @@ __export(calculator_exports, {
   TRUFFLE_SEASONING_TIME_MULT: () => TRUFFLE_SEASONING_TIME_MULT,
   VIP_BEETLE_BONUS_CHANCE: () => VIP_BEETLE_BONUS_CHANCE,
   WEARABLE_MARKET_NAMES: () => WEARABLE_MARKET_NAMES,
+  WEATHER_STATE_ENTRIES: () => WEATHER_STATE_ENTRIES,
   __boostedCropStatsMemo: () => __boostedCropStatsMemo,
   __boostedFruitStatsMemo: () => __boostedFruitStatsMemo,
   __boostedGreenhouseStatsMemo: () => __boostedGreenhouseStatsMemo,
@@ -975,8 +976,18 @@ __export(calculator_exports, {
   updateSkillSaveBarState: () => updateSkillSaveBarState,
   varietyIngredientOptions: () => varietyIngredientOptions,
   vegMaterialMode: () => vegMaterialMode,
+  weatherAvgNow: () => weatherAvgNow,
   weatherBoostAppliesToItem: () => weatherBoostAppliesToItem,
+  weatherBountifulNow: () => weatherBountifulNow,
+  weatherBuildingFactor: () => weatherBuildingFactor,
+  weatherClothNow: () => weatherClothNow,
   weatherDestructionSync: () => weatherDestructionSync,
+  weatherFrenzyNow: () => weatherFrenzyNow,
+  weatherModeNow: () => weatherModeNow,
+  weatherPlanFraction: () => weatherPlanFraction,
+  weatherPlanValue: () => weatherPlanValue,
+  weatherRainsNow: () => weatherRainsNow,
+  weatherSunSpeedNow: () => weatherSunSpeedNow,
   wireEvents: () => wireEvents,
   withAnimalFeedContext: () => withAnimalFeedContext,
   withBoostEvalAt: () => withBoostEvalAt,
@@ -2102,6 +2113,7 @@ __export(inprogress_exports, {
   farmPanelRenderMoneyTreeBonusCard: () => farmPanelRenderMoneyTreeBonusCard,
   farmPanelRenderMutantAlertCard: () => farmPanelRenderMutantAlertCard,
   farmPanelRenderStockRow: () => farmPanelRenderStockRow,
+  farmPanelRenderWeatherNotice: () => farmPanelRenderWeatherNotice,
   farmPanelRowCardKey: () => farmPanelRowCardKey,
   farmPanelRowFilterCategory: () => farmPanelRowFilterCategory,
   farmPanelRowIsReady: () => farmPanelRowIsReady,
@@ -2112,14 +2124,426 @@ __export(inprogress_exports, {
   farmPanelStateIsCached: () => farmPanelStateIsCached,
   farmPanelSyncInFlight: () => farmPanelSyncInFlight,
   farmPanelTabContentDirty: () => farmPanelTabContentDirty,
+  farmPanelTornadoBuildingOf: () => farmPanelTornadoBuildingOf,
   setFarmPanelAnimalFeedChoice: () => setFarmPanelAnimalFeedChoice,
   toggleFarmPanelCookingExtend: () => toggleFarmPanelCookingExtend,
   toggleFarmPanelCookingLimitedOpen: () => toggleFarmPanelCookingLimitedOpen
 });
 
+// src/weather.js
+var DAY_MS = 24 * 60 * 60 * 1e3;
+var WEATHER_FLAG_START = Date.UTC(2026, 11, 7);
+var WEATHER_LOOKAHEAD_MS = 7 * DAY_MS;
+var SEASON_ROTATION = ["spring", "summer", "autumn", "winter"];
+var FIRST_WEEK_START_AT = Date.UTC(2024, 11, 16);
+var GUARDIAN_BY_SEASON = {
+  spring: "Spring Guardian",
+  summer: "Summer Guardian",
+  autumn: "Autumn Guardian",
+  winter: "Winter Guardian"
+};
+var WEATHER_EVENTS = {
+  flood: {
+    kind: "threat",
+    seasons: ["spring"]
+  },
+  insectPlague: {
+    kind: "threat",
+    seasons: ["summer"]
+  },
+  tornado: {
+    kind: "threat",
+    seasons: ["autumn"]
+  },
+  greatFreeze: {
+    kind: "threat",
+    seasons: ["winter"]
+  },
+  beeMigration: {
+    kind: "positive",
+    seasons: ["spring", "summer", "autumn"]
+  },
+  heavyRains: {
+    kind: "positive",
+    seasons: ["spring", "autumn"]
+  },
+  sunshower: {
+    kind: "positive",
+    seasons: ["spring", "winter"]
+  },
+  bountifulHarvest: {
+    kind: "positive",
+    seasons: ["summer", "autumn", "winter"]
+  },
+  fishFrenzy: {
+    kind: "positive",
+    seasons: ["spring", "summer", "autumn", "winter"]
+  }
+};
+var WEATHER_ITEM_EVENTS = {
+  Sandbag: "flood",
+  Balk: "tornado",
+  "Pest Smoker": "insectPlague",
+  "Thaw Stone": "greatFreeze",
+  "Merino Wool Insulation": "heavyRains",
+  "Shade Cloth": "sunshower",
+  "Wildflower Lure": "beeMigration"
+};
+var WEATHER_ITEM_BY_EVENT = Object.keys(WEATHER_ITEM_EVENTS).reduce((acc, item) => {
+  acc[WEATHER_ITEM_EVENTS[item]] = item;
+  return acc;
+}, {});
+var LURE_FLOWER_TIERS = { "Red Pansy": 1, "Yellow Pansy": 1, "Purple Pansy": 2, "White Pansy": 2, "Blue Pansy": 1, "Red Cosmos": 4, "Yellow Cosmos": 1, "Purple Cosmos": 1, "White Cosmos": 4, "Blue Cosmos": 1, "Prism Petal": 4, "Red Balloon Flower": 1, "Yellow Balloon Flower": 4, "Purple Balloon Flower": 4, "White Balloon Flower": 3, "Blue Balloon Flower": 1, "Red Daffodil": 2, "Yellow Daffodil": 4, "Purple Daffodil": 1, "White Daffodil": 2, "Blue Daffodil": 4, "Celestial Frostbloom": 3, "Red Carnation": 4, "Yellow Carnation": 3, "Purple Carnation": 3, "White Carnation": 3, "Blue Carnation": 4, "Red Lotus": 3, "Yellow Lotus": 3, "Purple Lotus": 4, "White Lotus": 3, "Blue Lotus": 4, "Primula Enigma": 4, "Red Edelweiss": 2, "Yellow Edelweiss": 2, "Purple Edelweiss": 2, "White Edelweiss": 3, "Blue Edelweiss": 3, "Red Gladiolus": 3, "Yellow Gladiolus": 2, "Purple Gladiolus": 2, "White Gladiolus": 3, "Blue Gladiolus": 2, "Red Lavender": 2, "Yellow Lavender": 3, "Purple Lavender": 3, "White Lavender": 2, "Blue Lavender": 3, "Red Clover": 3, "Yellow Clover": 2, "Purple Clover": 3, "White Clover": 3, "Blue Clover": 2 };
+var SUN_SHOWER_SPEED = {
+  base: 1.3,
+  boosted: 1.6,
+  both: 2
+};
+var FLOOD_SPEED = 0.5;
+var WINDFALL_BONUS = {
+  bountifulHarvest: 0.4,
+  fishFrenzy: 0.4
+};
+var HEAVY_RAINS_CROP_YIELD = {
+  event: -0.2,
+  item: 0.2,
+  eventBlessed: 0,
+  itemBlessed: 0.3
+};
+var BEE_MIGRATION_HONEY = {
+  event: 0.2,
+  eventBlessed: 0.3
+};
+var LURE_HONEY = {
+  1: 1.25,
+  2: 1.3,
+  3: 1.4,
+  4: 1.5
+};
+var LURE_GUARDIAN_MULTIPLIER = 1.5;
+var FRENZIED_FISH_WEATHER_RANKS = {
+  flat: [0, 1, 1],
+  crit: [60, 0, 20]
+};
+function asObj(v) {
+  return v && typeof v === "object" && !Array.isArray(v) ? v : null;
+}
+function field(g, key) {
+  if (!g) return null;
+  if (g[key] != null) return g[key];
+  if (g.land && g.land[key] != null) return g.land[key];
+  return null;
+}
+function collectibleBags(g) {
+  const bags = [];
+  const farmBag = asObj(field(g, "collectibles"));
+  if (farmBag) bags.push(farmBag);
+  const home = asObj(g && g.home);
+  if (home) {
+    const b = asObj(home.collectibles != null ? home.collectibles : home.land && home.land.collectibles);
+    if (b) bags.push(b);
+  }
+  const interior = asObj(g && g.interior);
+  if (interior) {
+    Object.keys(interior).forEach((k) => {
+      const level2 = asObj(interior[k]);
+      const b = level2 && asObj(level2.collectibles);
+      if (b) bags.push(b);
+    });
+  }
+  return bags;
+}
+function placementsOf(g, name) {
+  const out = [];
+  collectibleBags(g).forEach((bag) => {
+    const arr = bag[name];
+    if (Array.isArray(arr)) arr.forEach((p) => {
+      if (p && typeof p === "object") out.push(p);
+    });
+  });
+  return out;
+}
+function boostHistoryOf(g, name) {
+  const h = asObj(field(g, "boostHistory"));
+  const arr = h && h[name];
+  return Array.isArray(arr) ? arr.filter((w) => w && typeof w.from === "number" && typeof w.to === "number") : [];
+}
+function seasonAt(ts) {
+  const days = Math.floor((ts - FIRST_WEEK_START_AT) / DAY_MS);
+  const weeks = Math.max(Math.floor(days / 7), 0);
+  return SEASON_ROTATION[weeks % 4];
+}
+function hasBetaPass(g) {
+  const inv = asObj(field(g, "inventory"));
+  return !!inv && Number(inv["Beta Pass"]) > 0;
+}
+function weatherOn(g, now) {
+  const at = typeof now === "number" ? now : Date.now();
+  return hasBetaPass(g) || at >= WEATHER_FLAG_START;
+}
+function weatherEvents(g) {
+  const island = asObj(field(g, "island"));
+  if (island && island.type === "basic") return [];
+  const weather = asObj(field(g, "weather"));
+  const forecast = weather && weather.forecast;
+  if (!Array.isArray(forecast)) return [];
+  return forecast.filter((e) => e && typeof e.name === "string" && typeof e.startAt === "number" && typeof e.endAt === "number");
+}
+function liveWeatherEvents(g) {
+  return weatherEvents(g).filter((e) => weatherOn(g, e.startAt));
+}
+function lureFlower(g) {
+  const weather = asObj(field(g, "weather"));
+  return weather && typeof weather.lureFlower === "string" ? weather.lureFlower : null;
+}
+function lureTier(g) {
+  const flower2 = lureFlower(g);
+  return flower2 && LURE_FLOWER_TIERS[flower2] ? LURE_FLOWER_TIERS[flower2] : 1;
+}
+function guardianOutAt(g, startAt) {
+  const guardian = GUARDIAN_BY_SEASON[seasonAt(startAt)];
+  if (!guardian) return void 0;
+  const placed = placementsOf(g, guardian).some((p) => !!p.coordinates && (typeof p.placedAt === "number" ? p.placedAt : 0) <= startAt);
+  const wasPlaced = boostHistoryOf(g, guardian).some((w) => w.from <= startAt && startAt < w.to);
+  return placed || wasPlaced ? guardian : void 0;
+}
+function coveredByGuardian(g, event) {
+  const meta = WEATHER_EVENTS[event.name];
+  return !!meta && meta.kind === "threat" && !!guardianOutAt(g, event.startAt);
+}
+function guardianPlacedPeriods(g, guardian) {
+  return placementsOf(g, guardian).filter((p) => !!p.coordinates).map((p) => ({
+    from: typeof p.placedAt === "number" ? p.placedAt : 0,
+    to: Number.MAX_SAFE_INTEGER
+  })).concat(boostHistoryOf(g, guardian));
+}
+function seasonGuardianAt(ts) {
+  return GUARDIAN_BY_SEASON[seasonAt(ts)];
+}
+function unsettledFrom(p, placedAt) {
+  const at = placedAt === void 0 ? typeof p.placedAt === "number" ? p.placedAt : 0 : placedAt;
+  return Math.max(at, typeof p.weatherCheckedUntil === "number" ? p.weatherCheckedUntil : 0);
+}
+function findUsedEvent(g, item, from, to, events) {
+  const name = WEATHER_ITEM_EVENTS[item];
+  return events.find((e) => e.name === name && e.startAt < to && from < e.endAt && !coveredByGuardian(g, e));
+}
+function itemUsedUntil(g, item, placement, events, now) {
+  if (typeof placement.usedUntil === "number") return placement.usedUntil;
+  if (!placement.coordinates) return void 0;
+  const used = findUsedEvent(g, item, unsettledFrom(placement), now, events);
+  return used ? used.endAt : void 0;
+}
+function coveredWindow(g, item, placement, from, to, events) {
+  const event = typeof placement.usedUntil === "number" ? events.find((e) => e.name === WEATHER_ITEM_EVENTS[item] && e.endAt === placement.usedUntil) : findUsedEvent(g, item, unsettledFrom(placement, from), to, events);
+  if (!event) return void 0;
+  const win = {
+    from: Math.max(from, event.startAt),
+    to: Math.min(to, event.endAt)
+  };
+  return win.to > win.from ? win : void 0;
+}
+function itemCoverWindows(g, item, events) {
+  const kept = boostHistoryOf(g, item).map((w) => ({
+    from: w.from,
+    to: w.to
+  }));
+  const placed = [];
+  placementsOf(g, item).forEach((p) => {
+    if (!p.coordinates) return;
+    const win = coveredWindow(g, item, p, typeof p.placedAt === "number" ? p.placedAt : 0, Number.MAX_SAFE_INTEGER, events);
+    if (win) placed.push(win);
+  });
+  return kept.concat(placed);
+}
+function itemCover(g, item, events, now) {
+  const event = events.find((e) => e.name === WEATHER_ITEM_EVENTS[item] && e.startAt <= now && now < e.endAt);
+  if (!event) return void 0;
+  const covers2 = placementsOf(g, item).some((p) => {
+    if (!p.coordinates) return false;
+    const usedUntil = itemUsedUntil(g, item, p, events, now);
+    return usedUntil === void 0 || usedUntil === event.endAt;
+  });
+  return covers2 ? event : void 0;
+}
+function unprotectedThreat(g, name, events, now) {
+  const event = events.find((e) => e.name === name && e.startAt <= now && now < e.endAt);
+  if (!event || coveredByGuardian(g, event)) return void 0;
+  const item = WEATHER_ITEM_BY_EVENT[name];
+  if (item && itemCover(g, item, events, now)) return void 0;
+  return event;
+}
+function windfallBonus(g, name, events, now) {
+  const event = events.find((e) => e.name === name && e.startAt <= now && now < e.endAt);
+  if (!event) return {
+    amount: 0
+  };
+  const guardian = guardianOutAt(g, event.startAt);
+  if (!guardian) return {
+    amount: WINDFALL_BONUS[name]
+  };
+  return {
+    amount: WINDFALL_BONUS[name] * 2,
+    guardian
+  };
+}
+function covers(periods, at) {
+  return periods.some((p) => p.from <= at && at < p.to);
+}
+function withoutWindows(windows, blockers) {
+  return blockers.reduce((pieces, blocker) => pieces.flatMap((piece) => [{
+    ...piece,
+    to: Math.min(piece.to, blocker.from)
+  }, {
+    ...piece,
+    from: Math.max(piece.from, blocker.to)
+  }].filter((part) => part.to > part.from)), windows);
+}
+function heavyRainsCropYield(g, events, at) {
+  if (!weatherOn(g, at)) return {
+    amount: 0,
+    boostsUsed: []
+  };
+  const event = events.find((e) => e.name === "heavyRains" && e.startAt <= at && at < e.endAt);
+  if (!event) return {
+    amount: 0,
+    boostsUsed: []
+  };
+  const guardian = seasonGuardianAt(event.startAt);
+  const blessed = !!guardian && covers(guardianPlacedPeriods(g, guardian), at);
+  const item = covers(itemCoverWindows(g, "Merino Wool Insulation", events), at);
+  const amount = item ? blessed ? HEAVY_RAINS_CROP_YIELD.itemBlessed : HEAVY_RAINS_CROP_YIELD.item : blessed ? HEAVY_RAINS_CROP_YIELD.eventBlessed : HEAVY_RAINS_CROP_YIELD.event;
+  return {
+    amount,
+    boostsUsed: [...blessed && guardian ? [guardian] : [], ...item ? ["Merino Wool Insulation"] : []]
+  };
+}
+function sunShowerWindows(g) {
+  const events = liveWeatherEvents(g);
+  const cloth = itemCoverWindows(g, "Shade Cloth", events);
+  return events.filter((e) => e.name === "sunshower").flatMap((event) => {
+    const guardian = seasonGuardianAt(event.startAt);
+    const placed = guardian ? guardianPlacedPeriods(g, guardian) : [];
+    const cuts = [event.startAt, event.endAt, ...cloth.concat(placed).flatMap((p) => [p.from, p.to])].filter((at) => at >= event.startAt && at <= event.endAt);
+    const points = [...new Set(cuts)].sort((a, b) => a - b);
+    const windows = [];
+    points.slice(0, -1).forEach((from, index) => {
+      const to = points[index + 1];
+      const withCloth = covers(cloth, from);
+      const withGuardian = covers(placed, from);
+      const speed = withCloth && withGuardian ? SUN_SHOWER_SPEED.both : withCloth || withGuardian ? SUN_SHOWER_SPEED.boosted : SUN_SHOWER_SPEED.base;
+      const last = windows[windows.length - 1];
+      if (last && last.to === from && last.speed === speed) {
+        last.to = to;
+      } else {
+        windows.push({
+          from,
+          to,
+          speed
+        });
+      }
+    });
+    return windows;
+  });
+}
+function floodWindows(g) {
+  const events = liveWeatherEvents(g);
+  const floods = events.filter((e) => e.name === "flood").filter((e) => !coveredByGuardian(g, e)).map((e) => ({
+    from: e.startAt,
+    to: e.endAt,
+    speed: FLOOD_SPEED
+  }));
+  return withoutWindows(floods, itemCoverWindows(g, "Sandbag", events));
+}
+function lureHoneyBonus(tier, blessed) {
+  return Math.round(LURE_HONEY[tier] * (blessed ? LURE_GUARDIAN_MULTIPLIER : 1) * 1e6) / 1e6;
+}
+function greatFreezeLock(g, now) {
+  if (!weatherOn(g, now)) return void 0;
+  const weather = asObj(field(g, "weather"));
+  const pick = weather && asObj(weather.greatFreeze);
+  if (!pick) return void 0;
+  const event = unprotectedThreat(g, "greatFreeze", weatherEvents(g), now);
+  if (!event || event.startAt !== pick.startAt) return void 0;
+  return {
+    event,
+    plotIds: Array.isArray(pick.plotIds) ? pick.plotIds : []
+  };
+}
+function tornadoDisabledBuildings(g, now) {
+  if (!weatherOn(g, now)) return [];
+  const tornado = unprotectedThreat(g, "tornado", weatherEvents(g), now);
+  const weather = asObj(field(g, "weather"));
+  const pick = weather && asObj(weather.tornado);
+  if (!tornado || !pick || pick.startAt !== tornado.startAt) return [];
+  return Array.isArray(pick.buildings) ? pick.buildings : [];
+}
+function isBuildingDisabled(g, name, id, now) {
+  const disabled = tornadoDisabledBuildings(g, now);
+  if (disabled.length === 0) return false;
+  const bag = asObj(field(g, "buildings"));
+  const copies = (bag && Array.isArray(bag[name]) ? bag[name] : []).filter((b) => id === void 0 || b.id === id);
+  const placed = copies.filter((b) => !!b.coordinates);
+  const checked = id === void 0 && placed.length > 0 ? placed : copies;
+  return checked.length > 0 && checked.every((b) => disabled.some((p) => p.name === name && p.id === b.id));
+}
+function fishFrenzyAt(g, now) {
+  const at = typeof now === "number" ? now : Date.now();
+  if (!weatherOn(g, at)) return null;
+  const events = weatherEvents(g);
+  const amount = windfallBonus(g, "fishFrenzy", events, at);
+  return amount.amount > 0 ? {
+    chance: Math.round(amount.amount * 100),
+    guardian: amount.guardian
+  } : null;
+}
+var GREAT_FREEZE_PLOT_SHARE = 0.3;
+var TORNADO_DISABLED_SHARE = 0.3;
+var TORNADO_BUILDINGS = ["Fire Pit", "Kitchen", "Bakery", "Deli", "Smoothie Shack", "Hen House", "Barn", "Pigpen", "Compost Bin", "Turbo Composter", "Premium Composter", "Greenhouse", "Crop Machine", "Fish Market", "Crafting Box", "Aging Shed", "Cave"];
+function placedNow(g, name) {
+  return placementsOf(g, name).some((p) => !!p.coordinates);
+}
+function weatherPlanAverages(g) {
+  const events = weatherEvents(g);
+  if (!events.length) return null;
+  const start = Math.min(...events.map((e) => e.startAt));
+  const end = Math.max(...events.map((e) => e.endAt));
+  const span2 = end - start;
+  if (!(span2 > 0)) return null;
+  const out = {};
+  const cloth = placedNow(g, "Shade Cloth");
+  const insulation = placedNow(g, "Merino Wool Insulation");
+  const lure = placedNow(g, "Wildflower Lure");
+  events.forEach((e) => {
+    const meta = WEATHER_EVENTS[e.name];
+    if (!meta) return;
+    const dur = e.endAt - e.startAt;
+    const guardian = seasonGuardianAt(e.startAt);
+    const blessed = !!guardian && placedNow(g, guardian);
+    const itemName = WEATHER_ITEM_BY_EVENT[e.name];
+    const covered = meta.kind === "threat" && (blessed || !!itemName && placedNow(g, itemName));
+    const entry = out[e.name] || (out[e.name] = {
+      fraction: 0,
+      durSum: 0,
+      valueSum: 0,
+      value: 0
+    });
+    let value = 0;
+    if (e.name === "sunshower") value = cloth && blessed ? SUN_SHOWER_SPEED.both : cloth || blessed ? SUN_SHOWER_SPEED.boosted : SUN_SHOWER_SPEED.base;
+    else if (e.name === "heavyRains") value = insulation ? blessed ? HEAVY_RAINS_CROP_YIELD.itemBlessed : HEAVY_RAINS_CROP_YIELD.item : blessed ? HEAVY_RAINS_CROP_YIELD.eventBlessed : HEAVY_RAINS_CROP_YIELD.event;
+    else if (e.name === "bountifulHarvest" || e.name === "fishFrenzy") value = WINDFALL_BONUS[e.name] * (blessed ? 2 : 1);
+    else if (e.name === "beeMigration") value = (blessed ? BEE_MIGRATION_HONEY.eventBlessed : BEE_MIGRATION_HONEY.event) + (lure ? lureHoneyBonus(lureTier(g), blessed) : 0);
+    if (!covered) entry.fraction += dur / span2;
+    entry.durSum += dur;
+    entry.valueSum += value * dur;
+    entry.value = entry.valueSum / entry.durSum;
+  });
+  return out;
+}
+
 // src/speed_windows.js
 var HOUR_MS = 60 * 60 * 1e3;
-var DAY_MS = 24 * HOUR_MS;
+var DAY_MS2 = 24 * HOUR_MS;
 var BOOST_EXPIRY_MS = {
   "Time Warp Totem": 4 * HOUR_MS,
   "Gourmet Hourglass": 6 * HOUR_MS,
@@ -2129,13 +2553,13 @@ var BOOST_EXPIRY_MS = {
   "Orchard Hourglass": 8 * HOUR_MS,
   "Blossom Hourglass": 12 * HOUR_MS,
   "Fisher's Hourglass": 4 * HOUR_MS,
-  "Super Totem": 7 * DAY_MS,
-  "Legendary Shrine": DAY_MS,
-  "Obsidian Shrine": 14 * DAY_MS,
-  "Trading Shrine": 30 * DAY_MS
+  "Super Totem": 7 * DAY_MS2,
+  "Legendary Shrine": DAY_MS2,
+  "Obsidian Shrine": 14 * DAY_MS2,
+  "Trading Shrine": 30 * DAY_MS2
 };
 ["Sparrow Shrine", "Toucan Shrine", "Collie Shrine", "Badger Shrine", "Stag Shrine", "Mole Shrine", "Bear Shrine", "Tortoise Shrine", "Moth Shrine", "Bantam Shrine", "Fox Shrine", "Boar Shrine", "Hound Shrine"].forEach((name) => {
-  BOOST_EXPIRY_MS[name] = 7 * DAY_MS;
+  BOOST_EXPIRY_MS[name] = 7 * DAY_MS2;
 });
 var CROP_PLOT_SPEED = {
   "Sparrow Shrine": 1.35,
@@ -2197,50 +2621,50 @@ var GREENHOUSE_SPEED = {
 var CROP_MACHINE_SPEED = {
   "Tortoise Shrine": 10 / 9
 };
-var SEASON_ROTATION = ["spring", "summer", "autumn", "winter"];
-var FIRST_WEEK_START_AT = Date.UTC(2024, 11, 16);
-var GUARDIAN_BY_SEASON = {
+var SEASON_ROTATION2 = ["spring", "summer", "autumn", "winter"];
+var FIRST_WEEK_START_AT2 = Date.UTC(2024, 11, 16);
+var GUARDIAN_BY_SEASON2 = {
   spring: "Spring Guardian",
   summer: "Summer Guardian",
   autumn: "Autumn Guardian",
   winter: "Winter Guardian"
 };
-function seasonAt(ts) {
-  const days = Math.floor((ts - FIRST_WEEK_START_AT) / DAY_MS);
+function seasonAt2(ts) {
+  const days = Math.floor((ts - FIRST_WEEK_START_AT2) / DAY_MS2);
   const weeks = Math.max(Math.floor(days / 7), 0);
-  return SEASON_ROTATION[weeks % 4];
+  return SEASON_ROTATION2[weeks % 4];
 }
-function asObj(v) {
+function asObj2(v) {
   return v && typeof v === "object" && !Array.isArray(v) ? v : null;
 }
-function field(g, key) {
+function field2(g, key) {
   if (!g) return null;
   if (g[key] != null) return g[key];
   if (g.land && g.land[key] != null) return g.land[key];
   return null;
 }
-function collectibleBags(g) {
+function collectibleBags2(g) {
   const bags = [];
-  const farmBag = asObj(field(g, "collectibles"));
+  const farmBag = asObj2(field2(g, "collectibles"));
   if (farmBag) bags.push(farmBag);
-  const home = asObj(g && g.home);
+  const home = asObj2(g && g.home);
   if (home) {
-    const b = asObj(home.collectibles != null ? home.collectibles : home.land && home.land.collectibles);
+    const b = asObj2(home.collectibles != null ? home.collectibles : home.land && home.land.collectibles);
     if (b) bags.push(b);
   }
-  const interior = asObj(g && g.interior);
+  const interior = asObj2(g && g.interior);
   if (interior) {
     Object.keys(interior).forEach((k) => {
-      const level2 = asObj(interior[k]);
-      const b = level2 && asObj(level2.collectibles);
+      const level2 = asObj2(interior[k]);
+      const b = level2 && asObj2(level2.collectibles);
       if (b) bags.push(b);
     });
   }
   return bags;
 }
-function placementsOf(g, name) {
+function placementsOf2(g, name) {
   const out = [];
-  collectibleBags(g).forEach((bag) => {
+  collectibleBags2(g).forEach((bag) => {
     const arr = bag[name];
     if (Array.isArray(arr)) arr.forEach((p) => {
       if (p && typeof p === "object") out.push(p);
@@ -2273,7 +2697,7 @@ function collectibleExpiry(name, placed) {
 }
 function boostWindowsFor(g, name, speed, extend) {
   const now = Date.now();
-  const live = placementsOf(g, name).filter((p) => typeof p.createdAt === "number").map((p) => {
+  const live = placementsOf2(g, name).filter((p) => typeof p.createdAt === "number").map((p) => {
     const expiry = collectibleExpiry(name, p);
     const keepAlive = !!extend && expiry > now && typeof p.removedAt !== "number" && !!p.coordinates;
     const to = keepAlive ? Number.MAX_SAFE_INTEGER : typeof p.removedAt === "number" ? Math.min(expiry, p.removedAt) : expiry;
@@ -2283,15 +2707,15 @@ function boostWindowsFor(g, name, speed, extend) {
       speed
     };
   });
-  const hist = boostHistoryOf(g, name).map((w) => ({
+  const hist = boostHistoryOf2(g, name).map((w) => ({
     from: w.from,
     to: w.to,
     speed
   }));
   return mergeWindows(live.concat(hist).filter((w) => w.to > w.from));
 }
-function boostHistoryOf(g, name) {
-  const h = asObj(field(g, "boostHistory"));
+function boostHistoryOf2(g, name) {
+  const h = asObj2(field2(g, "boostHistory"));
   const arr = h && h[name];
   return Array.isArray(arr) ? arr.filter((w) => w && typeof w.from === "number" && typeof w.to === "number") : [];
 }
@@ -2300,14 +2724,14 @@ function mergedTotemWindows(g, speed, extend) {
 }
 function powerHourWindows(g) {
   const speed = CROP_PLOT_SPEED["Power hour"];
-  const buffs = asObj(field(g, "buffs"));
-  const buff = buffs && asObj(buffs["Power hour"]);
+  const buffs = asObj2(field2(g, "buffs"));
+  const buff = buffs && asObj2(buffs["Power hour"]);
   const live = buff && typeof buff.startedAt === "number" ? [{
     from: buff.startedAt,
     to: buff.startedAt + (typeof buff.durationMS === "number" ? buff.durationMS : HOUR_MS),
     speed
   }] : [];
-  const hist = boostHistoryOf(g, "Power hour").filter((w) => !buff || w.from !== buff.startedAt).map((w) => ({
+  const hist = boostHistoryOf2(g, "Power hour").filter((w) => !buff || w.from !== buff.startedAt).map((w) => ({
     from: w.from,
     to: w.to,
     speed
@@ -2316,13 +2740,13 @@ function powerHourWindows(g) {
 }
 function sunshowerWindows(g) {
   const speed = CROP_PLOT_SPEED.sunshower;
-  const hist = boostHistoryOf(g, "Sunshower").map((w) => ({
+  const hist = boostHistoryOf2(g, "Sunshower").map((w) => ({
     from: w.from,
     to: w.to,
     speed
   }));
-  const calendar = asObj(field(g, "calendar"));
-  const sun = calendar && asObj(calendar.sunshower);
+  const calendar = asObj2(field2(g, "calendar"));
+  const sun = calendar && asObj2(calendar.sunshower);
   if (sun && typeof sun.startedAt === "number" && !hist.some((w) => w.from === sun.startedAt)) {
     const d = new Date(sun.startedAt);
     const to = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
@@ -2338,12 +2762,12 @@ function sunshowerGuardianWindows(g) {
   const speed = CROP_PLOT_SPEED.sunshowerGuardian;
   const out = [];
   sunshowerWindows(g).forEach((sun) => {
-    const guardian = GUARDIAN_BY_SEASON[seasonAt(sun.from)];
+    const guardian = GUARDIAN_BY_SEASON2[seasonAt2(sun.from)];
     if (!guardian) return;
-    const placed = placementsOf(g, guardian).filter((p) => p.coordinates).map((p) => ({
+    const placed = placementsOf2(g, guardian).filter((p) => p.coordinates).map((p) => ({
       from: typeof p.placedAt === "number" ? p.placedAt : 0,
       to: Number.MAX_SAFE_INTEGER
-    })).concat(boostHistoryOf(g, guardian));
+    })).concat(boostHistoryOf2(g, guardian));
     placed.forEach((p) => {
       const from = Math.max(p.from, sun.from);
       const to = Math.min(p.to, sun.to);
@@ -2361,33 +2785,36 @@ function keepOf(extend) {
 }
 function cropPlotWindows(g, extend) {
   const keep = keepOf(extend);
-  return [...boostWindowsFor(g, "Sparrow Shrine", CROP_PLOT_SPEED["Sparrow Shrine"], keep("Sparrow Shrine")), ...boostWindowsFor(g, "Harvest Hourglass", CROP_PLOT_SPEED["Harvest Hourglass"], keep("Harvest Hourglass")), ...mergedTotemWindows(g, CROP_PLOT_SPEED["Super Totem"], extend), ...powerHourWindows(g), ...sunshowerWindows(g), ...sunshowerGuardianWindows(g)];
+  const weatherSun = sunShowerWindows(g);
+  const calendarSun = withoutWindows([...sunshowerWindows(g), ...sunshowerGuardianWindows(g)], weatherSun);
+  return [...boostWindowsFor(g, "Sparrow Shrine", CROP_PLOT_SPEED["Sparrow Shrine"], keep("Sparrow Shrine")), ...boostWindowsFor(g, "Harvest Hourglass", CROP_PLOT_SPEED["Harvest Hourglass"], keep("Harvest Hourglass")), ...mergedTotemWindows(g, CROP_PLOT_SPEED["Super Totem"], extend), ...powerHourWindows(g), ...calendarSun, ...weatherSun, ...floodWindows(g)];
 }
 function treeWindows(g, extend) {
   const keep = keepOf(extend);
-  return [...mergedTotemWindows(g, TREE_SPEED.totem, extend), ...boostWindowsFor(g, "Timber Hourglass", TREE_SPEED["Timber Hourglass"], keep("Timber Hourglass")), ...boostWindowsFor(g, "Badger Shrine", TREE_SPEED["Badger Shrine"], keep("Badger Shrine"))];
+  return [...mergedTotemWindows(g, TREE_SPEED.totem, extend), ...boostWindowsFor(g, "Timber Hourglass", TREE_SPEED["Timber Hourglass"], keep("Timber Hourglass")), ...boostWindowsFor(g, "Badger Shrine", TREE_SPEED["Badger Shrine"], keep("Badger Shrine")), ...floodWindows(g)];
 }
 function mineWindows(g, family, extend) {
   const keep = keepOf(extend);
-  if (family === "crimstone") return boostWindowsFor(g, "Mole Shrine", MINE_SPEED["Mole Shrine"], keep("Mole Shrine"));
+  const flood = floodWindows(g);
+  if (family === "crimstone") return [...boostWindowsFor(g, "Mole Shrine", MINE_SPEED["Mole Shrine"], keep("Mole Shrine")), ...flood];
   if (family === "stone") {
-    return [...mergedTotemWindows(g, MINE_SPEED.totem, extend), ...boostWindowsFor(g, "Ore Hourglass", MINE_SPEED["Ore Hourglass"], keep("Ore Hourglass")), ...boostWindowsFor(g, "Badger Shrine", MINE_SPEED["Badger Shrine"], keep("Badger Shrine"))];
+    return [...mergedTotemWindows(g, MINE_SPEED.totem, extend), ...boostWindowsFor(g, "Ore Hourglass", MINE_SPEED["Ore Hourglass"], keep("Ore Hourglass")), ...boostWindowsFor(g, "Badger Shrine", MINE_SPEED["Badger Shrine"], keep("Badger Shrine")), ...flood];
   }
   if (family === "iron" || family === "gold") {
-    return [...mergedTotemWindows(g, MINE_SPEED.totem, extend), ...boostWindowsFor(g, "Ore Hourglass", MINE_SPEED["Ore Hourglass"], keep("Ore Hourglass")), ...boostWindowsFor(g, "Mole Shrine", MINE_SPEED["Mole Shrine"], keep("Mole Shrine"))];
+    return [...mergedTotemWindows(g, MINE_SPEED.totem, extend), ...boostWindowsFor(g, "Ore Hourglass", MINE_SPEED["Ore Hourglass"], keep("Ore Hourglass")), ...boostWindowsFor(g, "Mole Shrine", MINE_SPEED["Mole Shrine"], keep("Mole Shrine")), ...flood];
   }
-  return [];
+  return flood;
 }
 function fruitWindows(g, extend) {
   const keep = keepOf(extend);
-  return [...mergedTotemWindows(g, FRUIT_SPEED.totem, extend), ...boostWindowsFor(g, "Orchard Hourglass", FRUIT_SPEED["Orchard Hourglass"], keep("Orchard Hourglass")), ...boostWindowsFor(g, "Toucan Shrine", FRUIT_SPEED["Toucan Shrine"], keep("Toucan Shrine"))];
+  return [...mergedTotemWindows(g, FRUIT_SPEED.totem, extend), ...boostWindowsFor(g, "Orchard Hourglass", FRUIT_SPEED["Orchard Hourglass"], keep("Orchard Hourglass")), ...boostWindowsFor(g, "Toucan Shrine", FRUIT_SPEED["Toucan Shrine"], keep("Toucan Shrine")), ...floodWindows(g)];
 }
 function flowerWindows(g, extend) {
   const keep = keepOf(extend);
-  return [...boostWindowsFor(g, "Blossom Hourglass", FLOWER_SPEED["Blossom Hourglass"], keep("Blossom Hourglass")), ...boostWindowsFor(g, "Moth Shrine", FLOWER_SPEED["Moth Shrine"], keep("Moth Shrine"))];
+  return [...boostWindowsFor(g, "Blossom Hourglass", FLOWER_SPEED["Blossom Hourglass"], keep("Blossom Hourglass")), ...boostWindowsFor(g, "Moth Shrine", FLOWER_SPEED["Moth Shrine"], keep("Moth Shrine")), ...floodWindows(g)];
 }
 function oilWindows(g, extend) {
-  return boostWindowsFor(g, "Stag Shrine", OIL_SPEED["Stag Shrine"], keepOf(extend)("Stag Shrine"));
+  return [...boostWindowsFor(g, "Stag Shrine", OIL_SPEED["Stag Shrine"], keepOf(extend)("Stag Shrine")), ...floodWindows(g)];
 }
 function animalWindows(g, animalType, extend) {
   const name = ANIMAL_SLEEP_SHRINE[animalType];
@@ -2522,7 +2949,7 @@ function resolveCookingQueue({ crafting, windows, oil, buildingName, extendOil, 
     if (recipe.oilRate === void 0) {
       const fuelled = {
         from,
-        to: from + tank / clockRate * DAY_MS,
+        to: from + tank / clockRate * DAY_MS2,
         speed
       };
       const readyAt2 = computeReadyAt({
@@ -2533,7 +2960,7 @@ function resolveCookingQueue({ crafting, windows, oil, buildingName, extendOil, 
       previousReadyAt = readyAt2;
       const to2 = Math.min(readyAt2, fuelled.to);
       if (to2 > from) {
-        const burned = (to2 - from) / DAY_MS * clockRate;
+        const burned = (to2 - from) / DAY_MS2 * clockRate;
         tank -= burned;
         note(burned, !extendOil && fuelled.to <= readyAt2 ? fuelled.to : void 0);
       }
@@ -2559,7 +2986,7 @@ function resolveCookingQueue({ crafting, windows, oil, buildingName, extendOil, 
       startedAt,
       at: from,
       windows
-    }), tank / oilRate * DAY_MS);
+    }), tank / oilRate * DAY_MS2);
     if (!(fuelledWork > 0)) {
       const readyAt2 = computeReadyAt({
         startedAt,
@@ -2591,7 +3018,7 @@ function resolveCookingQueue({ crafting, windows, oil, buildingName, extendOil, 
       }]
     });
     previousReadyAt = readyAt;
-    const burnedWork = fuelledWork / DAY_MS * oilRate;
+    const burnedWork = fuelledWork / DAY_MS2 * oilRate;
     tank -= burnedWork;
     note(burnedWork, !extendOil && fuelledWork < baseDurationMs - workAccruedAt({
       startedAt,
@@ -4140,6 +4567,13 @@ var SFLB_COLLECTIBLE_ID_TO_NAME = {
   "2180": "Mangrove",
   "2181": "Thermal Stone",
   "2182": "Protective Pesticide",
+  "3278": "Sandbag",
+  "3279": "Balk",
+  "3280": "Pest Smoker",
+  "3281": "Thaw Stone",
+  "3282": "Merino Wool Insulation",
+  "3283": "Shade Cloth",
+  "3284": "Wildflower Lure",
   "2183": "Volcano Gnome",
   "2184": "Kite",
   "2185": "Acorn House",
@@ -9064,7 +9498,7 @@ function handleGuideInput(e) {
   if (!el) return false;
   const parts = el.dataset.bgAin.split("|");
   const type = parts[0];
-  const field2 = parts[1];
+  const field3 = parts[1];
   const key = `anim:${type}`;
   const d = simDraft(key);
   const cur = d.q || animalDefaultInput(type);
@@ -9074,8 +9508,8 @@ function handleGuideInput(e) {
     level: cur.level,
     spice: cur.spice || "none"
   };
-  if (field2 === "spice") next.spice = el.value === "saltLick" || el.value === "honeyTreat" || el.value === "truffleSeasoning" ? el.value : "none";
-  else if (field2 === "qty") next.qty = Math.max(0, Math.min(9999, raw));
+  if (field3 === "spice") next.spice = el.value === "saltLick" || el.value === "honeyTreat" || el.value === "truffleSeasoning" ? el.value : "none";
+  else if (field3 === "qty") next.qty = Math.max(0, Math.min(9999, raw));
   else next.level = Math.max(0, Math.min(15, raw));
   const def = animalDefaultInput(type);
   d.q = next.qty === def.qty && next.level === def.level && next.spice === def.spice ? null : next;
@@ -14301,7 +14735,7 @@ function renderBoostPanel() {
       items: inCategory.filter((b) => b.scope === "fishMisc")
     }];
   } else {
-    const calendarEventOrder = ["Bountiful Harvest", "Sunshower", "Insect Plague", "Tsunami", "Tornado", "Great Freeze"];
+    const calendarEventOrder = ["Bountiful Harvest", "Sunshower", "Heavy Rains", "Insect Plague", "Flood", "Tornado", "Great Freeze"];
     groups = [{
       label: "\u26A1 Daily Chest Buff",
       items: inCategory.filter((b) => b.limitedBoostName === "Power hour" && !b.hiddenFromOwnPanel)
@@ -14425,7 +14859,17 @@ function renderBoostPanel() {
         const remSec = getLimitedBoostRemainingSec(b.limitedBoostName);
         const isProtected = !!calendarDebuffProtection[b.limitedBoostName];
         const lossPct = Math.round((b.debuffLossMult || 0.5) * 100);
-        if (isProtected) syncStatusText = `\u{1F6E1}\uFE0F Protected \u2014 ${b.protectionItem} equipped, no plots lost`;
+        const wxEffects = {
+          insectPlague: "every crop harvest \xD70.5",
+          flood: "growth speed halved",
+          tornado: "a share of buildings disabled",
+          greatFreeze: "a share of crop plots frozen (no planting)"
+        };
+        if (weatherModeNow) {
+          if (isProtected) syncStatusText = `\u{1F6E1}\uFE0F Covered \u2014 ${b.protectionItem} placed or Guardian out at the start`;
+          else if (active && remSec > 0) syncStatusText = `\u26A0\uFE0F Active now \u2014 ${wxEffects[b.calendarKey] || "unprotected"}, ${formatDuration(remSec)} remaining (auto-detected)`;
+          else syncStatusText = "Auto-detected via farm sync only \u2014 can't be toggled manually";
+        } else if (isProtected) syncStatusText = `\u{1F6E1}\uFE0F Protected \u2014 ${b.protectionItem} equipped, no plots lost`;
         else if (active && remSec > 0) syncStatusText = `\u26A0\uFE0F Active now \u2014 ~${lossPct}% of growing plots destroyed, ${formatDuration(remSec)} remaining (auto-detected, In Progress tab only)`;
         else syncStatusText = "Auto-detected via farm sync only \u2014 can't be toggled manually";
       } else if (isCalendarBoost) {
@@ -16476,7 +16920,7 @@ function renderFarmPanelTabContent() {
       const growingCardsHtml = rows.filter((r) => !farmPanelRowIsReady(r)).map(farmPanelRenderInProgressRow).join("");
       const emptyAllHtml = rows.length ? "" : hasAlerts ? "" : allRows.length ? `<div class="farm-panel-empty">All Growing cards are hidden. You can show them again in Settings > Growing Display Settings.</div>` : `<div class="farm-panel-empty">Nothing currently growing, recharging, or ready to harvest right now.</div>`;
       const peteEmptyHtml = rows.some((r) => r.isPeteQuestCard) || !farmPanelCategoryVisible("pete") ? "" : `<div class="fp-pete-empty"><span class="fp-quest-guide-trigger" data-pete-guide-trigger>How to set up the Telegram Quest Bot</span></div>`;
-      wrap.innerHTML = cachedNoteHtml + mutantHtml + moneyTreeHtml + emptyAllHtml + `<div class="fp-inprogress-list" data-fp-filter="${farmPanelInProgressCategoryFilter}"><section class="guro-grow-section is-ready"><div class="guro-section-label">Ready to Harvest</div><div class="guro-section-list">${readyCardsHtml}</div><div class="guro-section-empty">Nothing ready to harvest here.</div></section><section class="guro-grow-section is-growing"><div class="guro-section-label">Growing</div><div class="guro-section-list">${growingCardsHtml}${peteEmptyHtml}</div><div class="guro-section-empty">Nothing growing here.</div></section></div>`;
+      wrap.innerHTML = cachedNoteHtml + farmPanelRenderWeatherNotice() + mutantHtml + moneyTreeHtml + emptyAllHtml + `<div class="fp-inprogress-list" data-fp-filter="${farmPanelInProgressCategoryFilter}"><section class="guro-grow-section is-ready"><div class="guro-section-label">Ready to Harvest</div><div class="guro-section-list">${readyCardsHtml}</div><div class="guro-section-empty">Nothing ready to harvest here.</div></section><section class="guro-grow-section is-growing"><div class="guro-section-label">Growing</div><div class="guro-section-list">${growingCardsHtml}${peteEmptyHtml}</div><div class="guro-section-empty">Nothing growing here.</div></section></div>`;
       if (filterBarWrap) attachFarmPanelCategoryFilterBar(filterBarWrap, wrap);
       __set_farmPanelRenderAtMs(Date.now());
     } else {
@@ -20869,6 +21313,9 @@ function renderDailyProfitCard() {
   }
   const tradableMarketNames = new Set((marketItems || []).map((m) => (m && m.name ? m.name : "").toLowerCase()).filter(Boolean));
   const rawCards = farmPanelComputeInProgress(farmPanelGameState).filter((c) => c && typeof c.name === "string" && c.name && tradableMarketNames.has(c.name.toLowerCase()));
+  rawCards.forEach((c) => {
+    c.tornadoBuilding = farmPanelTornadoBuildingOf(c);
+  });
   dailyProfitRawCardsByKey = new Map(rawCards.map((c) => [c.name.toLowerCase(), c]));
   const cards = rawCards.map(dailyProfitBuildDisplayCard);
   __set_dailyProfitCardsCache(cards);
@@ -22595,7 +23042,7 @@ function renderFishingExtras() {
   row3.style.display = info ? "" : "none";
   if (!info) return;
   const meta = $("fishFrenzyMeta");
-  if (meta) meta.textContent = `Frenzied Fish: +${info.flat} fish per catch${info.crit > 0 ? `, ${info.crit}% chance of another +1` : ""} while Fish Frenzy is running`;
+  if (meta) meta.textContent = `Frenzied Fish: ${info.flat > 0 ? `+${info.flat} fish per catch` : ""}${info.crit > 0 ? `${info.flat > 0 ? ", " : ""}${info.crit}% chance of ${info.flat > 0 ? "another " : ""}+1` : ""} while Fish Frenzy is running`;
   input.checked = fishFrenzyOn;
   row3.classList.toggle("is-active", fishFrenzyOn);
   const apply = (val) => {
@@ -25854,6 +26301,13 @@ var SFL_COLLECTIBLE_KNOWN_IDS = {
   Mangrove: 2180,
   "Thermal Stone": 2181,
   "Protective Pesticide": 2182,
+  "Sandbag": 3278,
+  "Balk": 3279,
+  "Pest Smoker": 3280,
+  "Thaw Stone": 3281,
+  "Merino Wool Insulation": 3282,
+  "Shade Cloth": 3283,
+  "Wildflower Lure": 3284,
   "Volcano Gnome": 2183,
   Kite: 2184,
   "Acorn House": 2185,
@@ -31673,7 +32127,7 @@ function mRound(v) {
   return Math.round(v * 1e4) / 1e4;
 }
 function mIsBuilt(g, name, nowMs) {
-  return placementsOf(g, name).some((p) => p && !!p.coordinates && !p.used && (typeof p.readyAt === "number" ? p.readyAt : 0) <= nowMs);
+  return placementsOf2(g, name).some((p) => p && !!p.coordinates && !p.used && (typeof p.readyAt === "number" ? p.readyAt : 0) <= nowMs);
 }
 function mEquippedNames(g) {
   const out = /* @__PURE__ */ new Set();
@@ -31881,7 +32335,7 @@ function farmPanelRenderMushroomCard(row3, expanded, ctx) {
 }
 
 // src/skill_reset.js
-var DAY_MS2 = 864e5;
+var DAY_MS3 = 864e5;
 var FREE_RESET_DAYS = 180;
 var BASE_GEM_COST = 200;
 var SKILL_RESET_NAME = "Skill Reset";
@@ -31909,7 +32363,7 @@ function farmPanelComputeSkillResetCard(json, now) {
     if (!Object.keys(skills).length) return null;
     const rawLast = Number(bumpkin.previousFreeSkillResetAt);
     const lastAt = isFinite(rawLast) && rawLast > 0 ? rawLast : 0;
-    const readyAt = lastAt + FREE_RESET_DAYS * DAY_MS2;
+    const readyAt = lastAt + FREE_RESET_DAYS * DAY_MS3;
     const isReady = readyAt <= nowMs;
     const rawPaid = Number(bumpkin.paidSkillResets);
     const paidResets = isFinite(rawPaid) && rawPaid > 0 ? Math.floor(rawPaid) : 0;
@@ -31984,7 +32438,7 @@ var FISH_SKILL_BOOSTS = [{
 }, {
   name: "Frenzied Fish",
   ranks: [1, 2, 3],
-  text: (v) => `+${v} fish during Fish Frenzy${v < 3 ? ", 50% chance +1" : ""}`
+  text: (v) => weatherOn(null, Date.now()) ? `${["60% chance +1 fish", "+1 fish", "+1 fish, 20% chance +1"][v - 1]} during Fish Frenzy` : `+${v} fish during Fish Frenzy${v < 3 ? ", 50% chance +1" : ""}`
 }];
 function skillLevelOf2(g, name, max) {
   const skills = g && g.bumpkin && g.bumpkin.skills && typeof g.bumpkin.skills === "object" ? g.bumpkin.skills : {};
@@ -31997,7 +32451,11 @@ function reelMilestonesToday(g, casts) {
   const before = Math.max(0, total - casts);
   return Math.max(0, Math.floor(total / 15) - Math.floor(before / 15));
 }
+function fishFrenzyWeather(g) {
+  return weatherOn(g, Date.now()) ? fishFrenzyAt(g, Date.now()) : null;
+}
 function fishFrenzyActive(g) {
+  if (weatherOn(g, Date.now())) return !!fishFrenzyAt(g, Date.now());
   const f = g && g.calendar && g.calendar.fishFrenzy;
   const at = f && f.startedAt ? new Date(f.startedAt).getTime() : 0;
   return at > Date.now() - 864e5;
@@ -32217,6 +32675,8 @@ function farmPanelComputeFishingCard(json, farmId, now) {
       limitParts: limitInfo.parts,
       skillBoosts,
       frenzy: fishFrenzyActive(g) || fishFrenzyOn,
+      frenzyChance: fishFrenzyWeather(g) ? fishFrenzyWeather(g).chance : weatherOn(g, Date.now()) && fishFrenzyOn ? 40 : null,
+      frenzyGuardian: fishFrenzyWeather(g) ? fishFrenzyWeather(g).guardian || null : null,
       reelsLeft,
       harpoon: placed.has("Harpoon"),
       ancientRod: placed.has("Ancient Rod"),
@@ -32258,16 +32718,24 @@ function appliedBoostHtml2(row3) {
   let frenzyFlat = 0;
   row3.skillBoosts.forEach((b) => {
     if (row3.frenzy && b.name === "Frenzied Fish" && day.casts > 0) {
-      const qty = FRENZIED_FISH_FLAT[Math.min(b.level, 3) - 1] * row3.fishReels;
+      const rankIdx = Math.min(b.level, 3) - 1;
+      const flat = row3.frenzyChance != null ? FRENZIED_FISH_WEATHER_RANKS.flat[rankIdx] : FRENZIED_FISH_FLAT[rankIdx];
+      const crit = row3.frenzyChance != null ? FRENZIED_FISH_WEATHER_RANKS.crit[rankIdx] : 0;
+      const qty = flat * row3.fishReels;
       frenzyFlat += qty;
-      rows.push(boostRow2(b.name, `+${fishDigFmt(qty)} fish`));
+      if (qty > 0) rows.push(boostRow2(b.name, `+${fishDigFmt(qty)} fish`));
+      else rows.push(boostRow2(b.name, b.text));
     } else {
       rows.push(boostRow2(b.name, b.text));
     }
   });
   if (row3.frenzy && day.casts > 0) {
-    frenzyFlat += row3.fishReels;
-    rows.push(boostRow2("Fish Frenzy", `+${fishDigFmt(row3.fishReels)} fish`, "Frenzied Fish"));
+    if (row3.frenzyChance != null) {
+      rows.push(boostRow2(row3.frenzyGuardian || "Fish Frenzy", `${row3.frenzyChance}% chance +1 fish`, "Fish Frenzy"));
+    } else {
+      frenzyFlat += row3.fishReels;
+      rows.push(boostRow2("Fish Frenzy", `+${fishDigFmt(row3.fishReels)} fish`, "Frenzied Fish"));
+    }
   }
   if (row3.harpoon || day.free > 0) rows.push(boostRow2("Harpoon", `${fishDigFmt(day.free)}\xD7 free reel (${fishDigFmt(day.casts)} casts)`));
   if (row3.ancientRod || day.rodsFree > 0) rows.push(boostRow2("Ancient Rod", `${fishDigFmt(day.rodsFree)}\xD7 free Rod`));
@@ -33892,6 +34360,93 @@ function farmPanelTruncate4(x) {
   return Number(str.slice(0, dot + 5));
 }
 var FARM_PANEL_GAME_YIELD_ORDER = ["Power hour", "Peeled Potato", "Potent Potato", "Stellar Sunflower", "Radical Radish", "Cabbage Boy", "Cabbage Girl", "Karkinos", "Pablo The Bunny", "Foliant", "Purple Trail", "Maximus", "Eggplant Onesie", "Giant Artichoke", "Giant Yam", "Tofu Mask", "Corn Onesie", "Corn Silk Hair", "Sickle", "Sheaf of Plenty", "Giant Kale", "Blossom Ward", "Frozen Heart", "Infernal Pitchfork", "Legendary Shrine", "Faction Wings", "Bud", "Resource BUD", "Hoot", "Poppy", "Freya Fox", "Lab Grown Carrot", "Lab Grown Pumpkin", "Lab Grown Radish", "Soybliss", "Young Farmer", "Experienced Farmer", "Old Farmer", "Acre Farm", "Hectare Farm", "Giant Onion"];
+var farmPanelWeatherG = null;
+var FP_ANIMAL_BUILDING = {
+  chicken: "Hen House",
+  cow: "Barn",
+  sheep: "Barn",
+  pig: "Pigpen"
+};
+function farmPanelTornadoBuildingOf(row3) {
+  if (row3.isCookingCard) return row3.cookingBuilding;
+  if (row3.isComposterCard) return row3.composterName;
+  if (row3.isCropMachineCard) return "Crop Machine";
+  if (row3.isAnimalMerged) return FP_ANIMAL_BUILDING[String(row3.typeKey || "").toLowerCase()] || null;
+  return null;
+}
+function farmPanelDisabledBuildingNames(g) {
+  const now = Date.now();
+  const picked = tornadoDisabledBuildings(g, now);
+  const names = [];
+  picked.forEach((p) => {
+    if (!names.includes(p.name) && isBuildingDisabled(g, p.name, void 0, now)) names.push(p.name);
+  });
+  return names;
+}
+function farmPanelRenderWeatherNotice() {
+  const g = farmPanelWeatherG;
+  if (!g) return "";
+  const now = Date.now();
+  if (!weatherOn(g, now)) return "";
+  const parts = [];
+  const lock = greatFreezeLock(g, now);
+  if (lock) {
+    const crops = farmPanelField(g, "crops") || {};
+    const frozen = lock.plotIds.filter((id) => crops[id]).length;
+    parts.push(`${IMAGE_ICONS["Thaw Stone"] ? `<img src="${IMAGE_ICONS["Thaw Stone"]}" style="width:14px;height:14px;vertical-align:-2px;image-rendering:pixelated;margin-right:3px;">` : "\u2744\uFE0F"}<b>Great Freeze</b> \u2014 ${frozen} crop plot${frozen === 1 ? "" : "s"} frozen (can't plant or harvest) until ${new Date(lock.event.endAt).toLocaleString()}. Place a Thaw Stone to cover the next one.`);
+  }
+  const disabled = farmPanelDisabledBuildingNames(g);
+  if (disabled.length) {
+    const tornado = unprotectedThreat(g, "tornado", weatherEvents(g), now);
+    parts.push(`${IMAGE_ICONS["Balk"] ? `<img src="${IMAGE_ICONS["Balk"]}" style="width:14px;height:14px;vertical-align:-2px;image-rendering:pixelated;margin-right:3px;">` : "\u{1F32A}\uFE0F"}<b>Tornado</b> \u2014 disabled until ${tornado ? new Date(tornado.endAt).toLocaleString() : "it ends"}: ${disabled.map(escapeHtml).join(", ")}. Disabled buildings work as if not placed.`);
+  }
+  if (!parts.length) return "";
+  return `<div class="farm-panel-empty" style="text-align:left;">${parts.join("<br>")}</div>`;
+}
+function farmPanelWeatherYieldCtx(g, atTime) {
+  const now = Date.now();
+  const at = Math.max(typeof atTime === "number" ? atTime : now, now);
+  if (!weatherOn(g, at)) return {
+    on: false
+  };
+  const events = weatherEvents(g);
+  return {
+    on: true,
+    bountiful: windfallBonus(g, "bountifulHarvest", events, at),
+    rains: heavyRainsCropYield(g, events, at),
+    plague: !!unprotectedThreat(g, "insectPlague", events, at)
+  };
+}
+function farmPanelApplyWeatherBonuses(wx, amount, boosts) {
+  if (wx.bountiful.amount) {
+    amount = Math.round((amount + wx.bountiful.amount) * 1e4) / 1e4;
+    boosts.push({
+      name: wx.bountiful.guardian || "Bountiful Harvest",
+      valueText: `+${fmt(wx.bountiful.amount)} yield`
+    });
+  }
+  return amount;
+}
+function farmPanelApplyHeavyRains(wx, amount, boosts) {
+  if (wx.rains.amount) {
+    amount = Math.round((amount + wx.rains.amount) * 1e4) / 1e4;
+    boosts.push({
+      name: "Heavy Rains",
+      valueText: `${wx.rains.amount > 0 ? "+" : ""}${fmt(wx.rains.amount)} yield`
+    });
+  }
+  return amount;
+}
+function farmPanelApplyPlague(wx, amount, boosts) {
+  if (wx.plague) {
+    amount *= 0.5;
+    boosts.push({
+      name: "Insect Plague",
+      valueText: "\xD70.5 yield"
+    });
+  }
+  return amount;
+}
 function farmPanelComputeExactCropYield(json, g, cropName, plot, counter, isGreenhouse, atTime, opts) {
   const critRoll = (args) => opts && opts.crits ? !!opts.crits[args.criticalHitName] : sflPrngChance(args);
   const lastInfo = farmPanelGetLastInfo();
@@ -34217,23 +34772,30 @@ function farmPanelComputeExactCropYield(json, g, cropName, plot, counter, isGree
       amount += x.st.v;
     });
   }
-  if (isBoostActive("insect_plague")) {
-    amount *= 0.5;
-    boosts.push({
-      name: "Insect Plague",
-      valueText: "\xD70.5 yield"
-    });
-  }
-  if (isBoostActive("bountiful_harvest")) {
-    const bountifulDoubled = !!getActiveSeasonGuardianName();
-    if (steps) {
-      amount += 1;
-      if (bountifulDoubled) amount += 1;
-    } else amount += bountifulDoubled ? 2 : 1;
-    boosts.push({
-      name: "Bountiful Harvest",
-      valueText: bountifulDoubled ? "+2 yield" : "+1 yield"
-    });
+  const weatherCtx = farmPanelWeatherYieldCtx(g, atTime);
+  if (weatherCtx.on) {
+    amount = farmPanelApplyWeatherBonuses(weatherCtx, amount, boosts);
+    amount = farmPanelApplyHeavyRains(weatherCtx, amount, boosts);
+    if (!isGreenhouse) amount = farmPanelApplyPlague(weatherCtx, amount, boosts);
+  } else {
+    if (isBoostActive("insect_plague")) {
+      amount *= 0.5;
+      boosts.push({
+        name: "Insect Plague",
+        valueText: "\xD70.5 yield"
+      });
+    }
+    if (isBoostActive("bountiful_harvest")) {
+      const bountifulDoubled = !!getActiveSeasonGuardianName();
+      if (steps) {
+        amount += 1;
+        if (bountifulDoubled) amount += 1;
+      } else amount += bountifulDoubled ? 2 : 1;
+      boosts.push({
+        name: "Bountiful Harvest",
+        valueText: bountifulDoubled ? "+2 yield" : "+1 yield"
+      });
+    }
   }
   let seedReward = null;
   if (!isGreenhouse && !(opts && opts.noSeedDrop) && Number.isFinite(farmId) && farmId > 0 && itemId) {
@@ -34265,7 +34827,7 @@ function farmPanelComputeExactCropYield(json, g, cropName, plot, counter, isGree
     seedReward
   };
 }
-function farmPanelComputeExactFruitYield(json, g, fruitName, counter, isGreenhouse, patchFertiliserName) {
+function farmPanelComputeExactFruitYield(json, g, fruitName, counter, isGreenhouse, patchFertiliserName, fruitAtTime) {
   const lastInfo = farmPanelGetLastInfo();
   const farmId = Number(lastInfo.id);
   const itemId = FRUIT_KNOWN_IDS[fruitName];
@@ -34324,7 +34886,10 @@ function farmPanelComputeExactFruitYield(json, g, fruitName, counter, isGreenhou
       valueText: `+${fmt(budAdd)} yield`
     });
   }
-  if (isBoostActive("bountiful_harvest")) {
+  const fruitWeather = farmPanelWeatherYieldCtx(g, fruitAtTime);
+  if (fruitWeather.on) {
+    amount = farmPanelApplyWeatherBonuses(fruitWeather, amount, boosts);
+  } else if (isBoostActive("bountiful_harvest")) {
     const bountifulDoubled = !!getActiveSeasonGuardianName();
     amount += bountifulDoubled ? 2 : 1;
     boosts.push({
@@ -34339,7 +34904,7 @@ function farmPanelComputeExactFruitYield(json, g, fruitName, counter, isGreenhou
 }
 function farmPanelComputeExactGreenhouseYield(json, g, plantName, counter, potFertiliserName, atTime) {
   const isFruit = plantName === "Grape";
-  const base = isFruit ? farmPanelComputeExactFruitYield(json, g, plantName, counter, true) : farmPanelComputeExactCropYield(json, g, plantName, null, counter, true, atTime);
+  const base = isFruit ? farmPanelComputeExactFruitYield(json, g, plantName, counter, true, void 0, atTime) : farmPanelComputeExactCropYield(json, g, plantName, null, counter, true, atTime);
   let amount = base.amount;
   const boosts = base.boosts.slice();
   const generic = farmPanelSumCatalogBoosts((b) => b.scope === "greenhouse" && b.target === plantName || b.category === "greenhouse" && b.scope === "global", /* @__PURE__ */ new Set(["skill_greenhouse_gamble", "antique_dress", "apply_greenhouse_goodie", "power_hour_greenhouse"]));
@@ -34409,6 +34974,8 @@ function farmPanelComputeExactGreenhouseYield(json, g, plantName, counter, potFe
       });
     }
   }
+  const ghWeather = farmPanelWeatherYieldCtx(g, atTime);
+  if (ghWeather.on && !isFruit) amount = farmPanelApplyPlague(ghWeather, amount, boosts);
   return {
     amount: Math.round(amount * 1e4) / 1e4,
     boosts
@@ -34612,6 +35179,7 @@ function farmPanelComputeInProgressRaw(json, opts) {
   const mapPickNo = /* @__PURE__ */ new Map();
   const mapAutoNo = /* @__PURE__ */ new Map();
   const g = farmSyncExtractGameState(json);
+  farmPanelWeatherG = g;
   const now = Date.now();
   const rows = [];
   farmPanelAnimalYieldGroupsByType = {};
@@ -34682,7 +35250,7 @@ function farmPanelComputeInProgressRaw(json, opts) {
       let exactAmount = null;
       let exactBoosts = null;
       let seedReward = null;
-      if (isWeatherDestroyedPlot) {
+      if (isWeatherDestroyedPlot && !cropWeatherDestruction.frozen) {
         exactAmount = 0;
         exactBoosts = [{
           name: cropWeatherDestructionLabel || "Weather Event",
@@ -34707,7 +35275,7 @@ function farmPanelComputeInProgressRaw(json, opts) {
             const predictedReadyAt = remainingSec != null ? now + remainingSec * 1e3 : now;
             r = fpYieldAt("crop", predictedReadyAt, () => farmPanelComputeExactCropYield(json, g, name, plot, counter, false, predictedReadyAt));
           } else if (kind === "fruit") {
-            r = fpYieldAt("fruit", remainingSec != null ? now + remainingSec * 1e3 : now, () => farmPanelComputeExactFruitYield(json, g, name, counter, false, plot && plot.fertiliser && plot.fertiliser.name));
+            r = fpYieldAt("fruit", remainingSec != null ? now + remainingSec * 1e3 : now, () => farmPanelComputeExactFruitYield(json, g, name, counter, false, plot && plot.fertiliser && plot.fertiliser.name, remainingSec != null ? now + remainingSec * 1e3 : now));
           } else if (kind === "greenhouse") {
             r = fpYieldAt("greenhouse", remainingSec != null ? now + remainingSec * 1e3 : now, () => farmPanelComputeExactGreenhouseYield(json, g, name, counter, plot && plot.fertiliser && plot.fertiliser.name, remainingSec != null ? now + remainingSec * 1e3 : now));
           }
@@ -34721,6 +35289,10 @@ function farmPanelComputeInProgressRaw(json, opts) {
           exactBoosts = null;
         }
       }
+      if (isWeatherDestroyedPlot && cropWeatherDestruction.frozen) exactBoosts = [{
+        name: cropWeatherDestructionLabel || "Great Freeze",
+        valueText: "Plot frozen \u2014 can't harvest or plant until it ends"
+      }].concat(exactBoosts || []);
       const actualAmount = exactAmount != null ? exactAmount : storedAmount;
       const actualBoosts = exactAmount != null ? exactBoosts : null;
       const harvestsLeft = kind === "fruit" && job && typeof job.harvestsLeft === "number" ? job.harvestsLeft : void 0;
@@ -35930,7 +36502,7 @@ function cookingInventoryCount(g, name) {
   const raw = inv && typeof inv === "object" ? Number(inv[name]) : 0;
   const owned = Number.isFinite(raw) && raw > 0 ? raw : 0;
   if (BOOST_EXPIRY_MS[name]) {
-    const placed = placementsOf(g, name).filter((p) => p && p.coordinates).length;
+    const placed = placementsOf2(g, name).filter((p) => p && p.coordinates).length;
     return Math.max(0, owned - placed);
   }
   return owned;
@@ -36120,7 +36692,7 @@ function fpCoinsHave(g) {
 function cookingCollectibleEntry(g, def, extendSet, horizonFn) {
   const now = Date.now();
   const duration = BOOST_EXPIRY_MS[def.name];
-  const placed = placementsOf(g, def.name).filter((p) => p && typeof p.createdAt === "number" && p.coordinates && typeof p.removedAt !== "number");
+  const placed = placementsOf2(g, def.name).filter((p) => p && typeof p.createdAt === "number" && p.coordinates && typeof p.removedAt !== "number");
   let expiresAt = 0;
   placed.forEach((p) => {
     expiresAt = Math.max(expiresAt, collectibleExpiry(def.name, p));
@@ -38551,7 +39123,7 @@ function farmPanelRenderNodeYieldBoostList(row3, summary, produceIcon) {
   const yieldHtmlParts = (summary || []).map((b) => {
     const guardianNote = b.name === "Bountiful Harvest" && guardianName ? ` <span class="boost-mult-note">(doubled by ${getBoostIcon(guardianName)}${escapeHtml(guardianName)})</span>` : "";
     const appliedNote = farmPanelNoteText(b.applied);
-    return `<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b>${guardianNote} <span class="boost-total-value">+${fmt(b.total)}</span>${produceIcon}${appliedNote}</div>`;
+    return `<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b>${guardianNote} <span class="boost-total-value">${b.total < 0 ? "-" : "+"}${fmt(Math.abs(b.total))}</span>${produceIcon}${appliedNote}</div>`;
   });
   const seenTime = /* @__PURE__ */ new Set();
   const timeBoostSources = (row3.activeBoosts || []).concat(row3.exactTimeBoosts || []);
@@ -39417,6 +39989,13 @@ function farmPanelDailyHarvestKind(name) {
   return "";
 }
 function farmPanelRenderInProgressRow(row3) {
+  const html = farmPanelRenderInProgressRowBase(row3);
+  const bName = farmPanelWeatherG && weatherOn(farmPanelWeatherG, Date.now()) ? farmPanelTornadoBuildingOf(row3) : null;
+  if (!bName || !isBuildingDisabled(farmPanelWeatherG, bName, void 0, Date.now())) return html;
+  const strip = `<span class="harvest-badge" style="display:block;background:rgba(214,80,80,0.18);color:#a12626;margin:4px 0;">\u{1F32A}\uFE0F ${escapeHtml(bName)} disabled by the Tornado \u2014 works as if not placed</span>`;
+  return html.replace(/^(\s*<[^>]+>)/, `$1${strip}`);
+}
+function farmPanelRenderInProgressRowBase(row3) {
   if (row3.isAnimalMerged) return farmPanelRenderAnimalMergedCard(row3);
   if (row3.isComposterCard) return farmPanelRenderComposterCard(row3);
   if (row3.isHoneyCard) return farmPanelRenderHoneyCard(row3);
@@ -39458,17 +40037,23 @@ function farmPanelRenderInProgressRow(row3) {
   }
   if (row3.weatherDestroyedCount > 0) {
     const destroyedIcon = row3.weatherDestroyedEvent ? IMAGE_ICONS[row3.weatherDestroyedEvent] : null;
-    badgeHtml += `<span class="harvest-badge" style="background:rgba(214,80,80,0.18);color:#a12626;">${destroyedIcon ? `<img src="${destroyedIcon}" style="width:12px;height:12px;vertical-align:-2px;image-rendering:pixelated;margin-right:2px;">` : "\u{1F30A}"} ${row3.weatherDestroyedCount} destroyed by ${escapeHtml(row3.weatherDestroyedEvent || "weather event")}</span>`;
+    badgeHtml += `<span class="harvest-badge" style="background:rgba(214,80,80,0.18);color:#a12626;">${destroyedIcon ? `<img src="${destroyedIcon}" style="width:12px;height:12px;vertical-align:-2px;image-rendering:pixelated;margin-right:2px;">` : "\u{1F30A}"} ${row3.weatherDestroyedCount} ${weatherModeNow ? "frozen by" : "destroyed by"} ${escapeHtml(row3.weatherDestroyedEvent || "weather event")}</span>`;
   }
   (row3.activeBoosts || []).forEach((b) => {
-    if (b.limitedBoostName === "Sunshower" || b.limitedBoostName === "Bountiful Harvest" || b.limitedBoostName === "Power hour") {
+    if (b.limitedBoostName === "Sunshower" || b.limitedBoostName === "Bountiful Harvest" || b.limitedBoostName === "Heavy Rains" || b.limitedBoostName === "Power hour") {
       const icon = IMAGE_ICONS[b.name];
       badgeHtml += `<span class="harvest-badge" style="background:rgba(255,196,0,0.18);color:#8a6300;">${icon ? `<img src="${icon}" style="width:12px;height:12px;vertical-align:-2px;image-rendering:pixelated;margin-right:2px;">` : "\u{1F326}\uFE0F"} ${escapeHtml(b.name)} active</span>`;
     }
     if (b.isDebuff) {
       const icon = IMAGE_ICONS[b.name];
       const lossPct = Math.round((b.debuffLossMult || 0.5) * 100);
-      badgeHtml += `<span class="harvest-badge" style="background:rgba(214,80,80,0.18);color:#a12626;">${icon ? `<img src="${icon}" style="width:12px;height:12px;vertical-align:-2px;image-rendering:pixelated;margin-right:2px;">` : "\u26A0\uFE0F"} ${escapeHtml(b.name)} ~${lossPct}% plots destroyed</span>`;
+      const wxText = weatherModeNow ? {
+        insectPlague: "harvest \xD70.5",
+        flood: "speed \xD70.5",
+        tornado: "buildings disabled",
+        greatFreeze: "plots frozen"
+      }[b.calendarKey] || "active" : `~${lossPct}% plots destroyed`;
+      badgeHtml += `<span class="harvest-badge" style="background:rgba(214,80,80,0.18);color:#a12626;">${icon ? `<img src="${icon}" style="width:12px;height:12px;vertical-align:-2px;image-rendering:pixelated;margin-right:2px;">` : "\u26A0\uFE0F"} ${escapeHtml(b.name)} ${wxText}</span>`;
     }
   });
   const tierEntries = row3.tierCounts ? Object.entries(row3.tierCounts) : [];
@@ -39711,9 +40296,9 @@ if (farmPanelDebugPetsBtnEl) farmPanelDebugPetsBtnEl.onclick = () => {
     return;
   }
   const g = farmSyncExtractGameState(farmPanelGameState);
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const topBag = asObj2(farmPanelField(g, "pets"));
-  const house = asObj2(farmPanelField(g, "petHouse"));
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const topBag = asObj3(farmPanelField(g, "pets"));
+  const house = asObj3(farmPanelField(g, "petHouse"));
   const heuristic = !topBag || !Object.keys(topBag).length ? farmSyncFindBagByNameHeuristic(g, /^pets$/i, 3) : null;
   const records = typeof farmSyncGetPetRecords === "function" ? farmSyncGetPetRecords(g, true) : {};
   const firstId = Object.keys(records)[0];
@@ -39778,14 +40363,14 @@ if (farmPanelDebugNftPricesBtnEl) farmPanelDebugNftPricesBtnEl.onclick = async (
   const collectiblesSuspects = collectiblesArr.filter((it) => it && looksLikeBudOrPet(it.name));
   const wearablesSuspects = wearablesArr.filter((it) => it && looksLikeBudOrPet(it.name));
   const g = farmPanelGameState ? farmSyncExtractGameState(farmPanelGameState) : null;
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const budsBag = g ? asObj2(farmPanelField(g, "buds")) : null;
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const budsBag = g ? asObj3(farmPanelField(g, "buds")) : null;
   const firstBudId = budsBag ? Object.keys(budsBag)[0] : null;
   const firstBudTraits = firstBudId ? farmSyncExtractBudTraits(budsBag[firstBudId]) : null;
-  const petsRoot = g ? asObj2(farmPanelField(g, "pets")) : null;
-  const petNfts = petsRoot ? asObj2(petsRoot.nfts) : null;
+  const petsRoot = g ? asObj3(farmPanelField(g, "pets")) : null;
+  const petNfts = petsRoot ? asObj3(petsRoot.nfts) : null;
   const firstPetId = petNfts ? Object.keys(petNfts)[0] : null;
-  const firstPetTraitType = firstPetId && asObj2(petNfts[firstPetId]) && asObj2(petNfts[firstPetId].traits) ? petNfts[firstPetId].traits.type : null;
+  const firstPetTraitType = firstPetId && asObj3(petNfts[firstPetId]) && asObj3(petNfts[firstPetId].traits) ? petNfts[firstPetId].traits.type : null;
   const out = {
     "Top-level keys on the /api/v1/nfts response": topLevelKeys,
     "json.buds (array?)": budsArr ? {
@@ -39858,7 +40443,7 @@ if (farmPanelDebugMutantsBtnEl) farmPanelDebugMutantsBtnEl.onclick = () => {
     return;
   }
   const g = farmSyncExtractGameState(farmPanelGameState);
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const chapterName = getCurrentChapterName();
   const chapterMutants = getCurrentChapterMutantSet();
   const inspectJob = (job) => {
@@ -39871,7 +40456,7 @@ if (farmPanelDebugMutantsBtnEl) farmPanelDebugMutantsBtnEl.onclick = () => {
     };
   };
   const flowersField = farmPanelField(g, "flowers");
-  const flowerBeds = asObj2(flowersField && flowersField.flowerBeds) || {};
+  const flowerBeds = asObj3(flowersField && flowersField.flowerBeds) || {};
   const flowerEntries = Object.entries(flowerBeds);
   const flowerOut = flowerEntries.length ? flowerEntries.map(([id, bed]) => ({
     bedId: id,
@@ -40502,13 +41087,13 @@ function markSaved(farm, score, tooLarge) {
   writeJson(SAVED_KEY, all);
   emitLocal("saved");
 }
-function sumObj(o, field2) {
+function sumObj(o, field3) {
   let s = 0;
   if (!isPlain2(o)) return 0;
   Object.keys(o).forEach((k) => {
     const v = o[k];
     if (isPlain2(v)) {
-      const n = Number(v[field2]);
+      const n = Number(v[field3]);
       if (Number.isFinite(n)) s += n;
     }
   });
@@ -40823,6 +41408,21 @@ var POTION_STORE_ICONS = {
   "Giant Potato": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAAYCAYAAAAcYhYyAAAB+ElEQVR42pWUPWzTQBiGn7NCh5Qs/aPpxEBdhlbtwIKUNJIzIZAYWVxYGCqxM3dmR8rAgNosjAhFnRJREgkhMbSiQ2si0alBcZMlaQeIdAzOXc92gtN38c9973PvfXe2kFICsLJVDG6uJU73qvxPQojgKqVkZasoH75Mhwq+vrtKBGmI7Toa8OvbIFT0+8cfADEKcLpXDUMW16YAWN68FSuuv700QRLAK9dC4JRXrglcR6qZxwAlQP7V9PDRkSYoZbsOXrkmsrnNkMHUtRl+fvkLwIvPT3hf+ASABWC7ji7qnQ1E72wghv3QyUxArMHD3TEh+j5zNyVNiAJHd02oc6JUePOInYOWBNiemWVxbUqbS90OO4WsOHi9H08SBdhukd7hEQBPzyUfl4IeZjbW8crVGEgYJ5ZStyNtN1iagpjKbKwTbHGV7ZlZvSRLFZS6HZldnYsZRj1nV+codTtS9TKlU6jGHh5pQxQ0LqG1lC/EUowqjL5XaXSSJEOSrIF3nqv007SOL7iJWscXVPppFu4s56zowKSAUJKkgknGxfzCvRzA8/vz9ce3ryZeTqWfZvfEzwNYfrvZANg98fOVfvrGAL/dbOh/gkr04cF0PQny7PulBuhjr35zCjQOpswmQEoZ/gCFECHQOPntZiPkM5OYGgVTs0f1D9EB+9ShPnloAAAAAElFTkSuQmCC",
   "Giant Pumpkin": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABoAAAAYCAYAAADkgu3FAAABJGlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGAycHRxcmUSYGDIzSspCnJ3UoiIjFJgP8/AxsDMAAaJycUFjgEBPiB2Xn5eKgMG+HaNgRFEX9YFmYUpjxdwJRcUlQDpP0BslJJanMzAwGgAZGeXlxQAxRnnANkiSdlg9gYQuygkyBnIPgJk86VD2FdA7CQI+wmIXQT0BJD9BaQ+Hcxm4gCbA2HLgNglqRUgexmc8wsqizLTM0oUDC0tLRUcU/KTUhWCK4tLUnOLFTzzkvOLCvKLEktSU4BqIe4DA0GIQlCIaQA1WmiS6G+CABQPENbnQHD4MoqdQYghQHJpURmUychkTJiPMGOOBAOD/1IGBpY/CDGTXgaGBToMDPxTEWJqhgwMAvoMDPvmAADAxk/9GlU2EAAAAl5JREFUeNqVlb9u2lAUxj9TEySEOxCSMlZqqRiIanWyJWjM1MHq0gfIlFfonqGvUClDJh6gS+Whk2mCBFOEhAdUt0uGiD8JQ6GpMGrcAY51fX1twzehe797fuece7iWfN9HmmxTTTQ1rb5kmyqaVj/WI8dtHFff4OzFow8Axml220Qk21Rx9iuD78PrkEcSVUQHCbDszZDTijDcEgCgXbkLvLQHAO2LVVAhHzME4gGsDLeEytv1unu5QrtyF4KwEgEDkG2qPgtY9mbB75xWRPXLU5SP9kKwb/c/kNOKES8LJJjk+z5sU/X12lyYHQt9ffs8gKVVRee6joKm1ZdkUUBW7/ZfAfvru8GtF1QzGnj4aGVhFhTomKVObgjEZ8beCwCMBh5GAw/vb/4CAD5p482Z5E7Ypgo5rm085OrzH5SP9gAAXwGcz+4T74ek1+boOoov8/Suo2z+SBBCeLHB6U4IIGwdGYzTbDCeIsho4GH44TeAbGQQcloRhiYGytYiDzjrBb5093IVA0kXAbqOAmuRR2TqCDYaeJHDPITuiG/fVm/dsjeDXgPOHZE9+mJ0HQWGlgwBgAx/R2zpVL5em8c+rHptjvbFSghhY8qt4bSB6sGVWXiInZi0bEWiWNYij9Zw2pCTTGTUMU8MSgOVpMxk7HZaw2nDWuRTs9t1j6qZjN1OUBG1EADMwsNOAZMgkc/E4bNKnRZPNkCSCBxpHSeCTMZuBwCkcqkSbP7L+HVRoJPNsGyTOasnj1InqEhkODh8WRfBRN44yHTysxP6lCe1RARMEw/YCrQLMA5A+g8UclIgCHiDIAAAAABJRU5ErkJggg==",
   "Giant Cabbage": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAZCAYAAADAHFVeAAACtElEQVR42qWWsUsbcRTHP3e5aJtKQGoxLcmQQYNDCtWAOKhDlnSoQ6FugQ5SKP0Pin9Bd+uSoSBdSqFgO9zi0DqIkOvgDa22kCGkXnBoCCj2DLkO5nf8cve7JOCDDPnd+73P7/vuvfc7zfM8RrXVN49Dzo7tasc7eyPt1wbBgsGzi0bIp3bYGRluDALJwY1xjf2t85Df8qs7wSUP0J5/fcK71c/Dlcmg2mEHx3YBqMzlAJidz/u+K+8/ApDKjzGzEgfg17crpUJjFFAQMl166ftXvtsAbNjHfqp7UC9XLvYBlWkU70GAZCUyCGD59Vua5jYVCSjseGePXLmIABpRqg4qF0NB/evXwE1qfiH1CkwLKQumD2DTqMFRjQ8P14aW9frRrh+tdtghu2gIqA/Uo1K4tJHwN6wf7Q7rP983eGDZdKk/fIdgPwlg09yOBKn6Ua7kgX02SIWwUdIrLFcuXvdZrlz0UvkxHNsllR9TqlOpjsqEXM0iLqDpuXLRU0yBvpwPSm+Ur2LKeLH4H+NL8+/tF4+e3cK91HBsl4npGACtRpdWo4tju+TXxpXpmUzr/DQv6VxptBpdeUb6U2V/65y2WS/oAG2zXlDNvUEDd9i6sB6oDMzFJhJ3HyRLmerSRoLJtE7nql+d/B5bjS6TaT0EmpiOKfdkFw0y83HO2omn/363P+nyVD+oXPhDVS7ZoBLxU5l8OBGvZz+01NTMAkCylKm2zXohWcpUVUARIAog+4n/Il7brBcAfJhsyVKmGgwun3jYumO7CEDoPrt/b3ZBBsmt0LubIlMr96e4z6TCKEhxLQPg9OzEkoHyBpEOCKvtV5GpOrarurk5PTuxQje1AIr3FkyFqFphB5ULpY+8V4CUnwUqhSqgCqTwteSbWktNzaj8Fri5WaN+XVk3gFpRD/4DVTSZFiwNkjIAAAAASUVORK5CYII="
+};
+
+// src/weather_icons.js
+var WEATHER_ICON_DATA = {
+  "Sandbag": "data:image/webp;base64,UklGRsIAAABXRUJQVlA4TLYAAAAvDgAEEF+gNJKk6P473I8jbyyRoQiAbNQ0kgLdHS0tgvCPAhx8ItQEAJoQQSPQhw4kpgeTyy+BQBLY9osFAMyw9uBpw5I6nnJNat+d8n95vZV0cBtJkhT1qEigomMBJuACNuDAr/848GmzErstn4c750NE/4UEiSauACQTAJyq1ifQfay7/YOeY9HvIfbrTFPVHgF6H+X8fNDnba7XQ8k3kNAnwsO9EUGchTgL+UfGeC5pZgZMAg==",
+  "Balk": "data:image/webp;base64,UklGRowAAABXRUJQVlA4TH8AAAAvEcAEEC+gppEUOHgWXjTQUqGQjSQ4uJ/CWqzGaRyZtG2uJsr+UYFAEtj2iwWAae373fyOCRhEktRoQUEyQLGFgN+z8AqSfzFECRH9n4BSx/65x23lHzfZmAuljj1EGUWgmEjzACSSAFBk9B1kxEgHrAsxiozRxUl/WR6Nw8QBAA==",
+  "Pest Smoker": "data:image/webp;base64,UklGRtgAAABXRUJQVlA4TMwAAAAvEcAEEE+gJpIU5nvaZCLj3xUCsKGgjSTlLPDdvws0gaLe+CuKJKk5E/fPEWTg3w18Ici2qdjoD/YAgP//Zp4gje9F8/GM7h1bth4FbmPbTpw/3grMVrbQAFMHLgBThpCl1Cg5Rv16BTVE9J9s0sZ07x+QJKDXrBt7E2M3rNcdJZRYjxJIIBSI0TSJ4MAlvrbLCt6Ui55yQFLfTZcR3CilfDIo4SbIRWgk1k1ETO4FHCQS1r87ro4F/oHjhfLC92MqWJEEviXXUANXPwA=",
+  "Thaw Stone": "data:image/webp;base64,UklGRvgAAABXRUJQVlA4TOsAAAAvEYAFEFegKrIN6s7tcD0CKOCL/jGEUUNpJCkMDp2DowX6on/HoKZtI6gYiuD+6Y7a8d9KkG1TsdEf7AGAf101eEpkSw3VoWfdvkFaOHBb27YS3fVpxCHVChxSJx35WDjyaWA09ylA27QaIvo/AQB4Ed9nA/k2ZtoXntYDAcA7OWsUAszCjBZLDRizxVA2KpAUTc2oAjhL9hqVCvh6eu/eQU34gr7rU0EJn027zSbwCR9l183OX5Hkkp362t8ryTqmt+JQKU5+yY/5PpedxWa/u7Sh7GZNXdfMt60s//Qty/1iW3/qPzjoXzgAAA==",
+  "Merino Wool Insulation": "data:image/webp;base64,UklGRtIAAABXRUJQVlA4TMYAAAAvEUAFEE+gGrIV6oJc+2uQRH0G8bRIQyEANEws0QSS7Yj+FAIA2oQQTETJhfMfxRQ2/wGA//+eOVLkY0JsUlaiyDhwG0mS25x1/lJeBAgBISCOpdoCTFiwqe9NUDNhMoWI/oeZiS4zM6u0rvwPN7U2P6lam9rNLtlo27gx0G4bbY39MIqScY5naAG/7GNMYN++AmNJZEfkGMDe2Q+fTMA5x7MAcAJjAOnc55jYR8fApyTQccwxA3CO37Ek9s5A+yrZmkmi5AY=",
+  "Shade Cloth": "data:image/webp;base64,UklGRpYAAABXRUJQVlA4TIoAAAAvEcAEED9ApgHhJYAM5tY/kERKG0mBrpVXYfH07ylITSMp0HUvCpCBf2kU8x8A5K6XPo8kVfajXGAQ2zatS4J3hgAqmKOAcTSgggr6z/s3iOj/BBiu7dA8y9Vx0WOd1xe6GF3S6LHq+lmR1E6URMVc2FTYQiYpkgEMADKRADMDXFrezNLyT/bF/gc=",
+  "Wildflower Lure": "data:image/webp;base64,UklGRmAIAABXRUJQVlA4WAoAAAASAAAAEwAAHAAAQU5JTQYAAAD/////AABBTk1GVgEAAAAAAAAAABMAABwAAGQAAAJWUDhMPQEAAC8TAAcQr8C2trY0OLVDx2EASZlKZ8j42cI9a7CNbFvJ99+BuyE5FZBTAu3/ApCQgWkAAGlwkmcyD9B5kbfsB9te0DQIsm0qNvqDPf5/32gPfTuxikEI2Y273sAfTsAZTxcQu5pbx4jm9zN5bbicSjTjOMX9lxTTdIqciQFiJNttG4gE/xcE5tR/rQkYu4J3Ef1X5LZtI4+cOp9xlrRcXdfCm8qIiLokSdXM5KCCDUCfHA7e2CiXYk5B6YX5jM+40sF8IzTK5zy7FNN8IUlyLP8wZ4zSqaA8E0fHHAk7IR6E/Iluo8v8EWIKSjk+lxnd83sOUgzmI8Imdc8vu4LMwb48IEpdH3YZrIv6B4D6ddvXbV3yUqRdt7sXlZhaYGPf9ulFo0n9U1LXvPiWVGAo6e/VAtSqbQDaUlX031ANAEFOTUbkAAAAAAAAAQAAEwAACwAAZAAAAlZQOEzLAAAALxPAAhB3oCAAyIYOt4AOtBJVHnZqKIltK/ruZ/hqXwpQgAD0RyPxaJTW1pLRSP+ZTCNxWMFZnNUhHMIFnP8AAP//TImayEDzmq3g88FzAF+BLqH0HbSXig1ua21bkzdI653DBnGt6R0GcCk5fBkgJYch3KlcVvCOwzqEHSL6PwGw9TgF/BWCTjv2GrIpFKTA+ydtkvLtqwCq10PbOhkQWPNwIeVksJxQmyyqJDjZwbVTq1LdDTaaLHepWgSszyZnUikFbHtqhqh4cwEAQU5NRgoBAAAAAAAAAAATAAAQAABkAAACVlA4TPIAAAAvEwAEEJegJpKt5ne/DqQODNBToQJhKMIOFjLYUBrJVkPGoUHlYGMbVEhr6N8BGqWR7UQqiQq3RDI0gKdOSkoV3CXgmf/4/9cmU5WZRdYr3I48FegesF2SzoCKWNLU1ZuIGuUMwgkKHPU2BoeNJEnNeZn1+TDPAflH+6YwHdH/CTiebsbvgTBvvDnOL0ynFcebTyu7H+hMq8XcaSJBUXf3G2XHYEXtN5rI3sgJBRy2EWm1n5WedNiO80RaafApilsnUlOitI7T7tI+aCJBHi5qMS2Uk7H+DKe+u0YvSltfbqgxltWy520eTw4YxnlZWdgaF0FOTUb6AAAAAAAAAAAAEwAADgAAZAAAAlZQOEziAAAALxOAAxB/oCQA0AZHgeuoAS1JhJxenl9DaSRJ0f3nzqPAkQBpkL8hgtehUVpbS0Yj/WcyjcRxV0fyOITJEezOfwCA/39OiSqRhtZr1oPzguWBfIS7hDLn0HGNu9WY4MTWtkV5serNYQfume60SbhFVjARW4NLcmcBXvnbyAqQxqHOsIeI/k8AhDyPv/xT5hKD0qWTidmP+n/aj0gy6fm1/QAiDKHoXQhA9rgpewQRZnMglEsGlyc3mGSJAnaHi8llSVUBe+eYfpBsCrBbbHGGUGGA/k7jhKTucizrfkM2VzvJAUFOTUYMAQAAAAAAAAAAEwAAEAAAZAAAAlZQOEz0AAAALxMABBCXoCaSreZ3vw6kDgzQU6ECYSjCDhYy2FAayVZDxqFB5WBjG1RIa+jfARqlke1EKokKt0QyNICnTkpKFdwl4Jn/+P/XJlOVmUXWK9yOPBXoHrBdks6AiljS1NWbiBrlDMIJChz1NgaHbRs50v7czO/v/YUN/Vd7sQQrov8TMO42oefwhpCJRxLHJ1RKkl35kU9JXVe+EGAlJ3HhURHIclc9IBaiFmLBcsUGx5CXnzy0GAySSsWWkIdAPiTrSuVD+BJ4yMchJ1HMFwJc00ntypY8FiH/M52QLVV5SP7lRAbTnHa5tLZ1PpHEvG47G61wAkFOTUbkAAAAAAAAAQAAEwAACwAAZAAAAlZQOEzLAAAALxPAAhB3oCAAyIYOt4AOtBJVHnZqKIltK/ruZ/hqXwpQgAD0RyPxaJTW1pLRSP+ZTCNxWMFZnNUhHMIFnP8AAP//TImayEDzmq3g88FzAF+BLqH0HbSXig1ua21bkzdI653DBnGt6R0GcCk5fBkgJYch3KlcVvCOwzqEHSL6PwGw9TgF/BWCTjv2GrIpFKTA+ydtkvLtqwCq10PbOhkQWPNwIeVksJxQmyyqJDjZwbVTq1LdDTaaLHepWgSszyZnUikFbHtqhqh4cwEAQU5NRvoAAAAAAAABAAATAAANAABkAAACVlA4TOEAAAAvE0ADEI+gOLZt5svrzE4bilaDVthpIdOG2ti2of+tmXwnk65tKEGoTeXoQEyJbe3QPxjSnGmODei2aFv/KiRR1M1//P9b3ZnsuGGtN4RZRCpEeiBuSWbjTpI1RR29iHpINlXbF12LwWEkuW0DQ4BpBhsW++/WsYS/iP5PwP76sf/r4h+vX8QrpW7iQywS/NLt5AURWcoSvZnwzesiq1fi7aQcUy+R0W+KlLeSc2L94isVKZDDppnonrGSSMWW5HXSPLRICB3v1Hxa5BKKybElORxWFinFlXeSGPYkpPuD8QIAQU5NRtQAAAAAAAABAAATAAAKAABkAAACVlA4TLsAAAAvE4ACEG+gIADIhg63gA70EExedmooDQCC0dwgiR7wgAP8X6T5gUxJADDN3NTX03MoypKJEL8BBZj/AAD/f6ZEQkTRXGUe3B7MDngIdAlF7dXRwG1ra2vzSX/ryu7Y3oC5ds/JAKYBcACXUYZgTsUwRboo4+AMEf2fAPiKwZ9I+aUQ6COOtTv54bWNgT8QKGJ2PzmvoSlKSnu6Nd3FEUf3ZLbK9DdGKPOsKRTUPXdJ3WQ9gP3AjNum7wIAAA==",
+  "Flood": "data:image/webp;base64,UklGRpgAAABXRUJQVlA4TIwAAAAvDcACEE+gtG0jqPsPVlR6Qxw7HfzXMBOAjECUkEo+VXatxKakkSTm/Ls6/Px99IJ+/gOA/+9qtocncqiqxBSGjQGb2nbb/FG7IQiC09aeEGgIxCDHa3phEOFVQET0fwIAPLBLT2YKJ4BlDiMBn6q+wCMiDxYWFqYuKqIi2rIiyqP86LhylTsyb/fnHw==",
+  "Fish Frenzy": "data:image/webp;base64,UklGRpQAAABXRUJQVlA4TIcAAAAvDsACED+gkI0kaLMK3wGcxPmLnYbSRlKg0x+emmkTSQ8YCYCECTygMQT0f3aN8x8A/P+0TcneEuOWOAcMEsmuc/AUtEoC7yUG+jGQXgyEnIB+/UNFRPR/AgA4flP+8ZoNQDrJDEf92Oi0yrHzyFhmaV9X65OkkHU1ahRUSSPTEkmaA+7uAAAA",
+  "Bee Migration": "data:image/webp;base64,UklGRl4AAABXRUJQVlA4TFIAAAAvCcABEC9AEECSRGhzDTfQGmQBJtOYP00iOXRFJmCxNEshuU8y8x+A/1VrdJMUELSNYkXkHODg7ggG4BU8Ef0PEgapbFrZs852/cPsP9DvEGEH",
+  "Heavy Rains": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAcAAAAJCAYAAAD+WDajAAAAYklEQVQYlWNU03ZhQAL/GRgYGGF8JmSJm1d2wxSgSP5n27uRQfflNwZkBcg6MQBI8v+tvOkoEjDdGDpBRmM46MrGZxgKYF5BMVptUiZYjlFCRBUswCcuD/fCp5cPGRkYGBgAVzgjn6D8dXEAAAAASUVORK5CYII="
 };
 
 // src/calculator.js
@@ -41618,6 +42218,10 @@ var BOOST_ICON_OVERRIDES = {
 var COIN_ICON = '<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAQBAMAAADUulMJAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAAVUExURQAAAAAAAK9IMf6uNP7nYfd2Iv///8kLUD8AAAACdFJOUwAzyUOsLgAAAAFiS0dEBmFmuH0AAAAHdElNRQfoBAMBCyeWyjz2AAAAW0lEQVQI103N0RGAIAwD0OgE4ASSygIWFrBMgPvvYuuP9if3LncpAKwk4mTYHmzazkhTvT6T3k/XOLUTYmrkxKHa5OfaRpdewFsnmVDJWjKwuZOvLWR5v+UcfADJng8ZS5A75AAAACV0RVh0ZGF0ZTpjcmVhdGUAMjAyNC0wNC0wM1QwMToxMTozOCswMDowMN4naB0AAAAldEVYdGRhdGU6bW9kaWZ5ADIwMjQtMDQtMDNUMDE6MTE6MzgrMDA6MDCvetChAAAAKHRFWHRkYXRlOnRpbWVzdGFtcAAyMDI0LTA0LTAzVDAxOjExOjM5KzAwOjAwXhj6ygAAAABJRU5ErkJggg==" alt="Coins" style="width:14px;height:14px;vertical-align:-2px;image-rendering:pixelated;">';
 Object.keys(GAME_ICON_DATA).forEach((name) => {
   if (!BOOST_ICON_OVERRIDES[name] && !IMAGE_ICONS[name]) BOOST_ICON_OVERRIDES[name] = GAME_ICON_DATA[name];
+});
+Object.keys(WEATHER_ICON_DATA).forEach((name) => {
+  IMAGE_ICONS[name] = WEATHER_ICON_DATA[name];
+  BOOST_ICON_OVERRIDES[name] = WEATHER_ICON_DATA[name];
 });
 ["Instant Growth", "Tree Blitz", "Barnyard Rouse", "Greenhouse Guru", "Instant Gratification", "Petal Blessed", "Grease Lightning", "Salt Surge"].forEach((name) => {
   if (GAME_ICON_DATA[name]) IMAGE_ICONS[name] = GAME_ICON_DATA[name];
@@ -45163,12 +45767,12 @@ function getAnimalCount(type) {
     qty: 0
   };
 }
-function setAnimalCount(type, field2, val) {
+function setAnimalCount(type, field3, val) {
   if (!animalCounts[type]) animalCounts[type] = {
     level: 1,
     qty: 0
   };
-  animalCounts[type][field2] = val;
+  animalCounts[type][field3] = val;
   saveAnimalCounts();
 }
 var omnifeedEnabled = localStorage.getItem("hl_omnifeed_enabled") === "true";
@@ -45423,6 +46027,7 @@ function computeBoostedResourceStatsUncached(resourceName, baseYield, baseTimeSe
   const materialSwaps = [];
   const limitedTimeFactors = [];
   const haveSyncData = hasLimitedBoostSyncData();
+  if (resourceName !== "Salt") weatherFloodSlowFactor(windowSec).forEach((f) => limitedTimeFactors.push(f));
   const perTierAddSum = tiered ? {} : null;
   if (tiered) RESOURCE_NODE_TIERS[resourceName].forEach((t) => {
     perTierAddSum[t.key] = 0;
@@ -45469,10 +46074,10 @@ function computeBoostedResourceStatsUncached(resourceName, baseYield, baseTimeSe
     }
     if (b.yieldMult) multBonusSum += (b.yieldMult - 1) * coverageFraction;
     if (b.timeMult) {
-      if (b.limitedBoostName && haveSyncData && getLimitedBoostRemainingSec(b.limitedBoostName) > 0) {
+      if (b.limitedBoostName && haveSyncData && limitedRemainingForWindow(b.limitedBoostName, windowSec) > 0) {
         limitedTimeFactors.push({
           timeMult: b.timeMult,
-          remainingSec: getLimitedBoostRemainingSec(b.limitedBoostName)
+          remainingSec: limitedRemainingForWindow(b.limitedBoostName, windowSec)
         });
       } else {
         alwaysTimeMult *= b.timeMult;
@@ -45527,6 +46132,7 @@ function computeBoostedFruitStatsUncached(fruitName, baseYield, baseTimeSec, bas
   const totalNodes = nodeCountOverride != null ? nodeCountOverride : getFruitCount(fruitName);
   const limitedTimeFactors = [];
   const haveSyncData = hasLimitedBoostSyncData();
+  weatherFloodSlowFactor(windowSec).forEach((f) => limitedTimeFactors.push(f));
   const budAddSum = {};
   active.forEach((b) => {
     const coverageFraction = getBoostCoverageFraction(b, windowSec, haveSyncData);
@@ -45549,10 +46155,10 @@ function computeBoostedFruitStatsUncached(fruitName, baseYield, baseTimeSec, bas
     }
     if (b.yieldMult) multBonusSum += (b.yieldMult - 1) * coverageFraction;
     if (b.timeMult) {
-      if (b.limitedBoostName && haveSyncData && getLimitedBoostRemainingSec(b.limitedBoostName) > 0) {
+      if (b.limitedBoostName && haveSyncData && limitedRemainingForWindow(b.limitedBoostName, windowSec) > 0) {
         limitedTimeFactors.push({
           timeMult: b.timeMult,
-          remainingSec: getLimitedBoostRemainingSec(b.limitedBoostName)
+          remainingSec: limitedRemainingForWindow(b.limitedBoostName, windowSec)
         });
       } else {
         alwaysTimeMult *= b.timeMult;
@@ -45582,7 +46188,7 @@ function computeBoostedFruitStatsUncached(fruitName, baseYield, baseTimeSec, bas
 }
 var GREENHOUSE_GLOBAL_EXCLUDED_FROM_GRAPE = /* @__PURE__ */ new Set(["skill_rice_and_shine", "power_hour_greenhouse"]);
 var GRAPE_FRUIT_GLOBAL_BOOSTS = /* @__PURE__ */ new Set(["orchard_hourglass"]);
-var CROPS_GLOBAL_EXCLUDED_FROM_GREENHOUSE = /* @__PURE__ */ new Set(["sir_goldensnout", "gnome", "sparrow_shrine", "faction_wings", "autumns_embrace", "frozen_heart", "solflare_aegis", "blossom_ward", "bee_swarm", "sunshower", "power_hour"]);
+var CROPS_GLOBAL_EXCLUDED_FROM_GREENHOUSE = /* @__PURE__ */ new Set(["sir_goldensnout", "gnome", "sparrow_shrine", "faction_wings", "autumns_embrace", "frozen_heart", "solflare_aegis", "blossom_ward", "bee_swarm", "sunshower", "power_hour", "flood", "great_freeze", "tornado", "insect_plague"]);
 var GRAPE_ONLY_CROPS_GLOBAL_BOOSTS = /* @__PURE__ */ new Set(["time_warp_totem", "super_totem", "bountiful_harvest"]);
 function getActiveBoostsForGreenhouse(name) {
   const lname = (name || "").toLowerCase();
@@ -45609,10 +46215,11 @@ function computeBoostedGreenhouseStatsUncached(name, baseYield, baseTimeSec, nod
   active.forEach((b) => {
     const coverageFraction = getBoostCoverageFraction(b, windowSec, haveSyncData);
     const budKey = b.isBud && b.budId ? b.budId : null;
-    const ghYieldAdd = b.yieldAdd && b.limitedBoostName === "Bountiful Harvest" && weatherGuardianDoubles(b, {
+    const ghBaseAdd = weatherModeNow && b.limitedBoostName === "Bountiful Harvest" ? simWeatherMode ? 0.4 : weatherBountifulNow : weatherModeNow && b.limitedBoostName === "Heavy Rains" ? weatherRainsNow : b.yieldAdd;
+    const ghYieldAdd = ghBaseAdd && b.limitedBoostName === "Bountiful Harvest" && weatherGuardianDoubles(b, {
       name,
       kind: "greenhouse"
-    }) ? b.yieldAdd * 2 : b.yieldAdd;
+    }) ? ghBaseAdd * 2 : ghBaseAdd;
     if (ghYieldAdd) {
       if (b.plotCap) {
         const fraction = totalNodes > 0 ? Math.min(totalNodes, b.plotCap) / totalNodes : 0;
@@ -45627,10 +46234,10 @@ function computeBoostedGreenhouseStatsUncached(name, baseYield, baseTimeSec, nod
     }
     if (b.yieldMult) multBonusSum += (b.yieldMult - 1) * coverageFraction;
     if (b.timeMult) {
-      if (b.limitedBoostName && haveSyncData && getLimitedBoostRemainingSec(b.limitedBoostName) > 0) {
+      if (b.limitedBoostName && haveSyncData && limitedRemainingForWindow(b.limitedBoostName, windowSec) > 0) {
         limitedTimeFactors.push({
           timeMult: b.timeMult,
-          remainingSec: getLimitedBoostRemainingSec(b.limitedBoostName)
+          remainingSec: limitedRemainingForWindow(b.limitedBoostName, windowSec)
         });
       } else {
         alwaysTimeMult *= b.timeMult;
@@ -45644,7 +46251,8 @@ function computeBoostedGreenhouseStatsUncached(name, baseYield, baseTimeSec, nod
   const budAddValues = Object.values(budAddSum);
   if (budAddValues.length) addSum += Math.max(...budAddValues);
   const totalBonusFraction = addSum / baseYield + multBonusSum;
-  const yieldVal = baseYield * (1 + totalBonusFraction);
+  const greenhousePlague = (name || "").toLowerCase() === "grape" ? 0 : 0.5 * weatherPlanFraction("insectPlague");
+  const yieldVal = baseYield * (1 + totalBonusFraction) * (1 - greenhousePlague);
   const cyclesForFactor = (extraMult) => 86400 / Math.max(1, baseTimeSec * alwaysTimeMult * extraMult);
   const blendedCyclesPerDay = blendCyclesPerDayForExpiry(cyclesForFactor, limitedTimeFactors, windowSec);
   const timeVal = blendedCyclesPerDay > 0 ? 86400 / blendedCyclesPerDay : Math.max(1, baseTimeSec * alwaysTimeMult);
@@ -45668,10 +46276,10 @@ function computeBoostedMachineTimeSec(baseTimeSec, windowSec) {
   const haveSyncData = hasLimitedBoostSyncData();
   getActiveBoostsForCropMachine().forEach((b) => {
     if (!b.timeMult) return;
-    if (b.limitedBoostName && haveSyncData && getLimitedBoostRemainingSec(b.limitedBoostName) > 0) {
+    if (b.limitedBoostName && haveSyncData && limitedRemainingForWindow(b.limitedBoostName, windowSec) > 0) {
       limitedTimeFactors.push({
         timeMult: b.timeMult,
-        remainingSec: getLimitedBoostRemainingSec(b.limitedBoostName)
+        remainingSec: limitedRemainingForWindow(b.limitedBoostName, windowSec)
       });
     } else {
       alwaysTimeMult *= b.timeMult;
@@ -45793,13 +46401,14 @@ function computeBoostedFlowerVarietyStats(varietyName, windowSec) {
   let expectedYield = 1;
   const limitedTimeFactors = [];
   const haveSyncData = hasLimitedBoostSyncData();
+  weatherFloodSlowFactor(windowSec).forEach((f) => limitedTimeFactors.push(f));
   active.forEach((b) => {
     const coverageFraction = getBoostCoverageFraction(b, windowSec, haveSyncData);
     if (b.flowerTimeMult) {
-      if (b.limitedBoostName && haveSyncData && getLimitedBoostRemainingSec(b.limitedBoostName) > 0) {
+      if (b.limitedBoostName && haveSyncData && limitedRemainingForWindow(b.limitedBoostName, windowSec) > 0) {
         limitedTimeFactors.push({
           timeMult: b.flowerTimeMult,
-          remainingSec: getLimitedBoostRemainingSec(b.limitedBoostName)
+          remainingSec: limitedRemainingForWindow(b.limitedBoostName, windowSec)
         });
       } else {
         alwaysTimeMult *= b.flowerTimeMult;
@@ -45866,6 +46475,9 @@ function computeHiveStats(windowSec) {
     if (b.swarmChanceAdd) swarmChanceAddTotal += b.swarmChanceAdd * coverageFraction;
   });
   const swarmChance = Math.max(0, Math.min(1, BASE_SWARM_CHANCE * swarmChanceMult + swarmChanceAddTotal));
+  const beeFraction = weatherPlanFraction("beeMigration");
+  const floodFraction = weatherPlanFraction("flood");
+  if (beeFraction > 0 || floodFraction > 0) speed = speed + beeFraction * weatherPlanValue("beeMigration", 0.2) - 0.5 * floodFraction * speed;
   const timeToFullSec = 86400 / speed;
   const honeyPerHiveDay = honeyPerFill * speed;
   return {
@@ -46598,11 +47210,11 @@ var CORE_CROP_BOOSTS = [{
   name: "Sunshower",
   scope: "global",
   target: null,
-  timeMult: 0.5,
-  seasons: ["Winter", "Autumn"],
+  timeMult: 1 / 1.3,
+  seasons: ["Spring", "Winter"],
   limitedBoostName: "Sunshower",
   syncDetected: true,
-  note: "Seasonal weather event (once a week) - 2x crop growth speed for 24h while active. Winter & Autumn only. Crops tab only - does NOT affect the Greenhouse. Auto-detected via farm sync."
+  note: "Weather event (Spring & Winter) - crops grow 1.3x faster for the day (1.6x with a Shade Cloth or the season Guardian placed, 2x with both). Crop plots only - not the Greenhouse. Auto-detected via farm sync."
 }, {
   id: "power_hour",
   name: "Power hour",
@@ -46619,52 +47231,52 @@ var CORE_CROP_BOOSTS = [{
   scope: "global",
   target: null,
   yieldAdd: 1,
-  seasons: ["Spring", "Summer"],
+  seasons: ["Summer", "Autumn", "Winter"],
   limitedBoostName: "Bountiful Harvest",
   syncDetected: true,
-  note: "Seasonal event (once a week) - +1 harvest yield for 24h while active. Spring & Summer only. Also boosts Fruits and Greenhouse Rice/Olive/Grape. Auto-detected via farm sync."
+  note: "Weather event (Summer, Autumn & Winter) - +0.4 yield on every crop and fruit harvest (+0.8 with the season Guardian placed when it started). Also boosts Greenhouse crops. Auto-detected via farm sync."
 }, {
   id: "tornado",
   name: "Tornado",
   scope: "global",
   target: null,
   debuffLossMult: 0.5,
-  seasons: ["Summer", "Autumn"],
+  seasons: ["Autumn"],
   limitedBoostName: "Tornado",
   syncDetected: true,
   isDebuff: true,
   debuffStack: true,
   calendarKey: "tornado",
-  protectionItem: "Tornado Pinwheel",
-  note: "Seasonal weather event - destroys roughly half of your currently growing crop plots (picked at random) unless a Tornado Pinwheel is owned. Auto-detected via farm sync. Only affects the projected yield shown on the In Progress tab."
+  protectionItem: "Balk",
+  note: "Weather event (Autumn) - disables a share of your buildings for the day unless a Balk is placed or the Autumn Guardian was placed when it started. Auto-detected via farm sync."
 }, {
-  id: "tsunami",
-  name: "Tsunami",
+  id: "flood",
+  name: "Flood",
   scope: "global",
   target: null,
-  debuffLossMult: 0.5,
+  timeMult: 2,
   seasons: ["Spring"],
-  limitedBoostName: "Tsunami",
+  limitedBoostName: "Flood",
   syncDetected: true,
   isDebuff: true,
   debuffStack: true,
-  calendarKey: "tsunami",
-  protectionItem: "Mangrove",
-  note: "Seasonal weather event - destroys roughly half of your currently growing crop plots (picked at random) unless a Mangrove is owned. Auto-detected via farm sync. Only affects the projected yield shown on the In Progress tab."
+  calendarKey: "flood",
+  protectionItem: "Sandbag",
+  note: "Weather event (Spring) - halves the speed of crop plots, trees, fruit patches, flowers, oil and mines for the day (honey production too) unless a Sandbag is placed or the Spring Guardian was placed when it started. Auto-detected via farm sync."
 }, {
   id: "insect_plague",
   name: "Insect Plague",
   scope: "global",
   target: null,
   debuffLossMult: 0.5,
-  seasons: ["Spring", "Summer"],
+  seasons: ["Summer"],
   limitedBoostName: "Insect Plague",
   syncDetected: true,
   isDebuff: true,
   debuffStack: true,
   calendarKey: "insectPlague",
-  protectionItem: "Protective Pesticide",
-  note: "Seasonal event - destroys roughly half of your currently growing crop plots (picked at random) unless Protective Pesticide is owned. Auto-detected via farm sync. Only affects the projected yield shown on the In Progress tab."
+  protectionItem: "Pest Smoker",
+  note: "Weather event (Summer) - halves every crop harvest (applied last) unless a Pest Smoker is placed or the Summer Guardian was placed when it started. Auto-detected via farm sync."
 }, {
   id: "great_freeze",
   name: "Great Freeze",
@@ -46677,8 +47289,20 @@ var CORE_CROP_BOOSTS = [{
   isDebuff: true,
   debuffStack: true,
   calendarKey: "greatFreeze",
-  protectionItem: "Thermal Stone",
-  note: "Seasonal weather event - destroys roughly half of your currently growing crop plots (picked at random) unless a Thermal Stone is owned. Auto-detected via farm sync. Only affects the projected yield shown on the In Progress tab."
+  protectionItem: "Thaw Stone",
+  note: "Weather event (Winter) - freezes a share of your crop plots so nothing can be planted in them for the day unless a Thaw Stone is placed or the Winter Guardian was placed when it started. Auto-detected via farm sync."
+}, {
+  id: "heavy_rains",
+  name: "Heavy Rains",
+  scope: "global",
+  target: null,
+  yieldAdd: -0.2,
+  seasons: ["Spring", "Autumn"],
+  limitedBoostName: "Heavy Rains",
+  syncDetected: true,
+  calendarKey: "heavyRains",
+  protectionItem: "Merino Wool Insulation",
+  note: "Weather event (Spring & Autumn) - -0.2 yield per crop harvest. With Merino Wool Insulation placed it becomes +0.2, and with the season Guardian too +0.3 (0 without the item). Auto-detected via farm sync."
 }, {
   id: "summer_guardian",
   name: "Summer Guardian",
@@ -46686,7 +47310,7 @@ var CORE_CROP_BOOSTS = [{
   target: null,
   season: "Summer",
   guardianSeason: "Summer",
-  note: "Built collectible - while active in Summer, doubles Bountiful Harvest's yield bonus and fully protects growing crops from Tornado & Insect Plague."
+  note: "Built collectible - placed at the start of a Summer event it doubles Bountiful Harvest's bonus (+0.8), boosts Bee Migration and Fish Frenzy and fully covers Insect Plague."
 }, {
   id: "autumn_guardian",
   name: "Autumn Guardian",
@@ -46694,7 +47318,7 @@ var CORE_CROP_BOOSTS = [{
   target: null,
   season: "Autumn",
   guardianSeason: "Autumn",
-  note: "Built collectible - while active in Autumn, doubles Sunshower's speed bonus and fully protects growing crops from Tornado."
+  note: "Built collectible - placed at the start of an Autumn event it doubles Bountiful Harvest's bonus (+0.8), boosts Heavy Rains, Bee Migration and Fish Frenzy and fully covers Tornado."
 }, {
   id: "winter_guardian",
   name: "Winter Guardian",
@@ -46702,7 +47326,7 @@ var CORE_CROP_BOOSTS = [{
   target: null,
   season: "Winter",
   guardianSeason: "Winter",
-  note: "Built collectible - while active in Winter, doubles Sunshower's speed bonus and fully protects growing crops from Great Freeze."
+  note: "Built collectible - placed at the start of a Winter event it doubles Bountiful Harvest's bonus (+0.8), raises Sunshower to 1.6x, boosts Fish Frenzy and fully covers Great Freeze."
 }, {
   id: "spring_guardian",
   name: "Spring Guardian",
@@ -46710,7 +47334,7 @@ var CORE_CROP_BOOSTS = [{
   target: null,
   season: "Spring",
   guardianSeason: "Spring",
-  note: "Built collectible - while active in Spring, doubles Bountiful Harvest's yield bonus and fully protects growing crops from Tsunami & Insect Plague."
+  note: "Built collectible - placed at the start of a Spring event it raises Sunshower to 1.6x, boosts Heavy Rains, Bee Migration and Fish Frenzy and fully covers Flood."
 }];
 CORE_CROP_BOOSTS.forEach((b) => {
   if (!b.category) b.category = "crops";
@@ -47137,7 +47761,7 @@ var SKILL_FISHING = [{
   id: "skill_frenzied_fish",
   name: "Frenzied Fish",
   skillTier: 3,
-  note: "During Fish Frenzy: +1 fish, plus 50% chance of another +1"
+  note: "During Fish Frenzy: rank 1 60% chance of +1 fish, rank 2 +1 fish, rank 3 +1 fish and 20% chance of another +1 (calendar Fish Frenzy: +1/+2/+3 fish, 50% chance of another +1 on ranks 1-2)"
 }, {
   id: "skill_fishy_feast",
   name: "Fishy Feast",
@@ -50087,11 +50711,11 @@ var FRUIT_BOOSTS = [{
   scope: "global",
   target: null,
   yieldAdd: 1,
-  seasons: ["Spring", "Summer"],
+  seasons: ["Summer", "Autumn", "Winter"],
   limitedBoostName: "Bountiful Harvest",
   syncDetected: true,
   hiddenFromOwnPanel: true,
-  note: "Seasonal event (once a week) - +1 harvest yield for 24h while active. Spring & Summer only. Auto-detected via farm sync. Toggle it from the Crops tab."
+  note: "Weather event (Summer, Autumn & Winter) - +0.4 yield on every fruit harvest (+0.8 with the season Guardian). Auto-detected via farm sync. Toggle it from the Crops tab."
 }, {
   id: "legendary_shrine_fruit",
   name: "Legendary Shrine (1d)",
@@ -52612,6 +53236,7 @@ function weatherBoostAppliesToItem(b, itemName, kind) {
   return simWeatherEligibleSeasons(b, itemName, kind).length > 0;
 }
 function weatherGuardianDoubles(b, ctx) {
+  if (weatherModeNow && !simWeatherMode) return false;
   if (!simWeatherMode) return isSeasonGuardianActive();
   if (!ctx || !isSimWeatherBoost(b)) return false;
   return simWeatherEligibleSeasons(b, ctx.name, ctx.kind).some((s) => isBoostActive(SEASON_GUARDIAN_IDS[s]));
@@ -52622,8 +53247,10 @@ function getActiveSeasonGuardianName() {
 }
 function getCropPlotSunshowerSpeedMultiplier() {
   if (!isBoostActive("sunshower")) return 1;
+  if (weatherModeNow) return weatherSunSpeedNow;
   return getActiveSeasonGuardianName() ? 4 : 2;
 }
+var WEATHER_PLAN_THREATS = /* @__PURE__ */ new Set(["insectPlague", "flood", "greatFreeze"]);
 function getActiveBoostsForCrop(cropName) {
   const base = BASE_CROPS[cropName];
   const tier = base ? base.tier : null;
@@ -52665,6 +53292,8 @@ function getEffectiveYieldAdd(b, tier, cropName, ctx) {
   if (b.composterFertilizer && b.fertilizer) {
     add *= getFertilizerPotencyMult(b.fertilizer);
   }
+  if (weatherModeNow && b.limitedBoostName === "Bountiful Harvest") add = simWeatherMode ? 0.4 : weatherBountifulNow;
+  if (weatherModeNow && b.limitedBoostName === "Heavy Rains") add = weatherRainsNow;
   if (b.limitedBoostName === "Bountiful Harvest" && weatherGuardianDoubles(b, ctx || {
     name: cropName,
     kind: "crop"
@@ -52690,7 +53319,7 @@ function boostAffectsYieldOrTime(b, itemName) {
 }
 function computeBoostedCropStatsUncached(cropName, baseYield, baseTimeSec, plotCountOverride, windowSec, includeBeeSwarm, machineYield) {
   windowSec = windowSec || 86400;
-  const active = getActiveBoostsForCrop(cropName).filter((b) => includeBeeSwarm || !b.beeSwarmStack && !b.debuffStack).filter((b) => !machineYield || !b.plotCap && !b.composterFertilizer && b.id !== "hoot");
+  const active = getActiveBoostsForCrop(cropName).filter((b) => includeBeeSwarm || !b.beeSwarmStack && (!b.debuffStack || weatherModeNow && !simWeatherMode && !!weatherAvgNow && WEATHER_PLAN_THREATS.has(b.calendarKey))).filter((b) => !machineYield || !b.plotCap && !b.composterFertilizer && b.id !== "hoot");
   const cropTier = (BASE_CROPS[cropName] || {}).tier;
   let addSum = 0;
   let multBonusSum = 0;
@@ -52703,10 +53332,11 @@ function computeBoostedCropStatsUncached(cropName, baseYield, baseTimeSec, plotC
   const budAddSum = {};
   active.forEach((b) => {
     const coverageFraction = getBoostCoverageFraction(b, windowSec, haveSyncData);
-    if (b.debuffLossMult && !(b.isDebuff && isSeasonGuardianActive())) {
+    if (b.debuffLossMult && (!weatherModeNow || b.calendarKey === "insectPlague" || b.calendarKey === "greatFreeze") && !(b.isDebuff && !weatherModeNow && isSeasonGuardianActive())) {
       const exactCropDestruction = b.calendarKey && b.calendarKey !== "insectPlague" && weatherDestructionSync.activeEvent === b.calendarKey ? weatherDestructionSync.byCrop[cropName] : null;
       if (!exactCropDestruction) {
-        debuffLossFraction = Math.max(debuffLossFraction, b.debuffLossMult * coverageFraction);
+        const lossMult = weatherModeNow && b.calendarKey === "greatFreeze" ? GREAT_FREEZE_PLOT_SHARE : b.debuffLossMult;
+        debuffLossFraction = Math.max(debuffLossFraction, lossMult * coverageFraction);
       }
     }
     const add = getEffectiveYieldAdd(b, cropTier, cropName);
@@ -52725,16 +53355,19 @@ function computeBoostedCropStatsUncached(cropName, baseYield, baseTimeSec, plotC
     }
     if (b.yieldMult) multBonusSum += (b.yieldMult - 1) * coverageFraction;
     if (b.timeMult) {
-      const effectiveTimeMult = b.limitedBoostName === "Sunshower" && weatherGuardianDoubles(b, {
+      const effectiveTimeMult = b.limitedBoostName === "Sunshower" && weatherModeNow ? 1 / (simWeatherMode ? weatherGuardianDoubles(b, {
+        name: cropName,
+        kind: "crop"
+      }) ? weatherClothNow ? 2 : 1.6 : weatherClothNow ? 1.6 : 1.3 : weatherSunSpeedNow) : b.limitedBoostName === "Sunshower" && weatherGuardianDoubles(b, {
         name: cropName,
         kind: "crop"
       }) ? b.timeMult * 0.5 : b.timeMult;
       if (b.plotCap) {
         aoeTimeBoosts.push(b);
-      } else if (b.limitedBoostName && haveSyncData && getLimitedBoostRemainingSec(b.limitedBoostName) > 0) {
+      } else if (b.limitedBoostName && haveSyncData && limitedRemainingForWindow(b.limitedBoostName, windowSec) > 0) {
         limitedTimeFactors.push({
           timeMult: effectiveTimeMult,
-          remainingSec: getLimitedBoostRemainingSec(b.limitedBoostName)
+          remainingSec: limitedRemainingForWindow(b.limitedBoostName, windowSec)
         });
       } else {
         globalTimeMult *= effectiveTimeMult;
@@ -53264,6 +53897,98 @@ BOOSTS.forEach((b) => {
 });
 var limitedBoostActiveState = {};
 var calendarDebuffProtection = {};
+var weatherModeNow = false;
+var weatherSunSpeedNow = 1.3;
+var weatherRainsNow = 0;
+var weatherFrenzyNow = null;
+var weatherAvgNow = null;
+var weatherBountifulNow = 0.4;
+var weatherClothNow = false;
+function weatherAvgRaw(name) {
+  if (!weatherModeNow || simWeatherMode || !weatherAvgNow) return null;
+  const entry = WEATHER_STATE_ENTRIES.find((x) => x.name === name);
+  if (!entry) return null;
+  return weatherAvgNow[entry.key] || {
+    fraction: 0,
+    value: 0
+  };
+}
+function weatherAvgFor(name) {
+  const raw = weatherAvgRaw(name);
+  if (!raw) return null;
+  const toggles = BOOSTS.filter((b) => b.limitedBoostName === name);
+  if (!toggles.length) return raw;
+  const selected = toggles.some((b) => selectedBoosts.includes(b.id) && !isSeasonLocked(b));
+  if (!selected) return Object.assign({}, raw, {
+    fraction: 0
+  });
+  if (raw.fraction > 0) return raw;
+  return Object.assign({}, raw, {
+    fraction: 1,
+    forced: true
+  });
+}
+function weatherPlanFraction(key) {
+  const entry = WEATHER_STATE_ENTRIES.find((x) => x.key === key);
+  const avg = entry ? weatherAvgFor(entry.name) : null;
+  return avg ? avg.fraction : 0;
+}
+function weatherPlanValue(key, fallback) {
+  const entry = WEATHER_STATE_ENTRIES.find((x) => x.key === key);
+  const avg = entry ? weatherAvgFor(entry.name) : null;
+  if (!avg) return fallback;
+  if (avg.forced) return fallback;
+  return avg.value;
+}
+function limitedRemainingForWindow(name, windowSec) {
+  const avg = weatherAvgFor(name);
+  if (avg) return avg.fraction * (windowSec || 86400);
+  return getLimitedBoostRemainingSec(name);
+}
+function weatherFloodSlowFactor(windowSec) {
+  const f = weatherPlanFraction("flood");
+  return f > 0 ? [{
+    timeMult: 2,
+    remainingSec: f * (windowSec || 86400)
+  }] : [];
+}
+function weatherBuildingFactor(buildingName) {
+  const f = weatherPlanFraction("tornado");
+  if (!f || !TORNADO_BUILDINGS.includes(buildingName)) return 1;
+  return 1 - TORNADO_DISABLED_SHARE * f;
+}
+var WEATHER_STATE_ENTRIES = [{
+  name: "Sunshower",
+  key: "sunshower"
+}, {
+  name: "Bountiful Harvest",
+  key: "bountifulHarvest"
+}, {
+  name: "Heavy Rains",
+  key: "heavyRains"
+}, {
+  name: "Insect Plague",
+  key: "insectPlague",
+  isDebuff: true
+}, {
+  name: "Flood",
+  key: "flood",
+  isDebuff: true
+}, {
+  name: "Tornado",
+  key: "tornado",
+  isDebuff: true
+}, {
+  name: "Great Freeze",
+  key: "greatFreeze",
+  isDebuff: true
+}, {
+  name: "Bee Migration",
+  key: "beeMigration"
+}, {
+  name: "Fish Frenzy",
+  key: "fishFrenzy"
+}];
 var CALENDAR_SEASONAL_BOOSTS = [{
   name: "Sunshower",
   calendarKey: "sunshower",
@@ -53278,11 +54003,6 @@ var CALENDAR_SEASONAL_BOOSTS = [{
   durationMs: 24 * 60 * 60 * 1e3,
   isDebuff: true
 }, {
-  name: "Tsunami",
-  calendarKey: "tsunami",
-  durationMs: 24 * 60 * 60 * 1e3,
-  isDebuff: true
-}, {
   name: "Tornado",
   calendarKey: "tornado",
   durationMs: 24 * 60 * 60 * 1e3,
@@ -53292,6 +54012,15 @@ var CALENDAR_SEASONAL_BOOSTS = [{
   calendarKey: "greatFreeze",
   durationMs: 24 * 60 * 60 * 1e3,
   isDebuff: true
+}, {
+  name: "Flood",
+  calendarKey: "flood",
+  durationMs: 24 * 60 * 60 * 1e3,
+  isDebuff: true
+}, {
+  name: "Heavy Rains",
+  calendarKey: "heavyRains",
+  durationMs: 24 * 60 * 60 * 1e3
 }];
 function isCalendarSeasonalBoost(boost) {
   return !!(boost && boost.limitedBoostName && CALENDAR_SEASONAL_BOOSTS.some((e) => e.name === boost.limitedBoostName));
@@ -53315,6 +54044,7 @@ function farmSyncGetCalendarBoostStatus(g, calendarKey, durationMs) {
   };
 }
 function isDestructiveCalendarEventActive(calendar, key) {
+  if (weatherModeNow) return false;
   if (!calendar) return false;
   const entry = calendar[key];
   if (!entry) return false;
@@ -53327,14 +54057,25 @@ function isDestructiveCalendarEventActive(calendar, key) {
 }
 function getActiveDestructiveWeatherEvent(calendar) {
   if (isDestructiveCalendarEventActive(calendar, "tornado")) return "tornado";
-  if (isDestructiveCalendarEventActive(calendar, "tsunami")) return "tsunami";
   if (isDestructiveCalendarEventActive(calendar, "greatFreeze")) return "greatFreeze";
   return null;
 }
 function computeDestroyedCropPlotIds(g) {
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const cropsBag = asObj2(farmPanelField(g, "crops")) || {};
-  const calendar = asObj2(g && g.calendar);
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const cropsBag = asObj3(farmPanelField(g, "crops")) || {};
+  const calendar = asObj3(g && g.calendar);
+  if (weatherOn(g, Date.now())) {
+    const lock = greatFreezeLock(g, Date.now());
+    if (!lock) return {
+      activeEvent: null,
+      destroyedIds: /* @__PURE__ */ new Set()
+    };
+    return {
+      activeEvent: "greatFreeze",
+      destroyedIds: new Set(lock.plotIds.filter((id) => cropsBag[id])),
+      frozen: true
+    };
+  }
   const activeEvent = getActiveDestructiveWeatherEvent(calendar);
   if (!activeEvent) return {
     activeEvent: null,
@@ -53352,8 +54093,8 @@ function computeDestroyedCropPlotIds(g) {
   };
 }
 function syncWeatherDestructionFromFarmData(g) {
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const cropsBag = asObj2(farmPanelField(g, "crops")) || {};
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const cropsBag = asObj3(farmPanelField(g, "crops")) || {};
   const { activeEvent, destroyedIds } = computeDestroyedCropPlotIds(g);
   const byCrop = {};
   Object.entries(cropsBag).forEach(([plotId, plot]) => {
@@ -53397,7 +54138,40 @@ function farmSyncRefreshLimitedBoostActiveState(g) {
       durationMs: status.durationMs || entry.durationMs
     };
   });
-  CALENDAR_SEASONAL_BOOSTS.forEach((entry) => {
+  weatherModeNow = weatherOn(g, now);
+  const weatherEntries = weatherModeNow ? WEATHER_STATE_ENTRIES : [];
+  if (weatherModeNow) {
+    const events = weatherEvents(g);
+    weatherEntries.forEach((entry) => {
+      const ev = events.find((e) => e.name === entry.key && e.startAt <= now && now < e.endAt);
+      const covered = !!ev && !!entry.isDebuff && !unprotectedThreat(g, entry.key, events, now);
+      const active = !!ev && !covered;
+      protection[entry.name] = covered;
+      state2[entry.name] = {
+        active,
+        expiresAt: active ? ev.endAt : 0,
+        startedAt: active ? ev.startAt : 0,
+        durationMs: 24 * 60 * 60 * 1e3
+      };
+    });
+    const frenzy = windfallBonus(g, "fishFrenzy", events, now);
+    weatherFrenzyNow = frenzy.amount > 0 ? frenzy : null;
+    weatherAvgNow = weatherPlanAverages(g);
+    const placedItem = (n) => (g && g.collectibles ? g.collectibles[n] || [] : []).some((p) => p && p.coordinates);
+    const rawValue = (key, fb) => weatherAvgNow && weatherAvgNow[key] && weatherAvgNow[key].durSum > 0 ? weatherAvgNow[key].value : fb;
+    weatherClothNow = placedItem("Shade Cloth");
+    weatherSunSpeedNow = rawValue("sunshower", weatherClothNow ? 1.6 : 1.3);
+    weatherRainsNow = rawValue("heavyRains", placedItem("Merino Wool Insulation") ? 0.2 : -0.2);
+    weatherBountifulNow = rawValue("bountifulHarvest", 0.4);
+  } else {
+    weatherSunSpeedNow = 1.3;
+    weatherRainsNow = 0;
+    weatherFrenzyNow = null;
+    weatherAvgNow = null;
+    weatherBountifulNow = 0.4;
+    weatherClothNow = false;
+  }
+  CALENDAR_SEASONAL_BOOSTS.filter((entry) => !weatherModeNow && entry.name !== "Flood" && entry.name !== "Heavy Rains").forEach((entry) => {
     const status = farmSyncGetCalendarBoostStatus(g, entry.calendarKey, entry.durationMs);
     const suppressed = entry.isDebuff && status.protectedFlag;
     protection[entry.name] = status.protectedFlag;
@@ -53432,6 +54206,10 @@ function getLimitedBoostRemainingSec(bareName) {
   return Math.max(0, (st.expiresAt - Date.now()) / 1e3);
 }
 function getBoostCoverageFraction(b, windowSec, haveSyncData) {
+  if (b && b.limitedBoostName) {
+    const avg = weatherAvgFor(b.limitedBoostName);
+    if (avg) return avg.fraction;
+  }
   if (!b || !b.limitedBoostName || !haveSyncData) return 1;
   const remainingSec = getLimitedBoostRemainingSec(b.limitedBoostName);
   if (remainingSec > 0) return Math.max(0, Math.min(1, remainingSec / (windowSec || 86400)));
@@ -55596,9 +56374,9 @@ function applyFarmSkillsOnly(json, fallbackJson) {
     const fallbackAsc = farmSyncGetAscensionLevel(fallbackJson, gFallback);
     if (fallbackAsc > primaryAsc) g = gFallback;
   }
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const skillsFallback = gFallback && gFallback.bumpkin && asObj2(gFallback.bumpkin.skills) || null;
-  const skillsPrimary = g.bumpkin && asObj2(g.bumpkin.skills);
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const skillsFallback = gFallback && gFallback.bumpkin && asObj3(gFallback.bumpkin.skills) || null;
+  const skillsPrimary = g.bumpkin && asObj3(g.bumpkin.skills);
   const skills = skillsPrimary || skillsFallback ? {
     ...skillsFallback || {},
     ...skillsPrimary || {}
@@ -55660,17 +56438,17 @@ function applyFarmSkillsOnly(json, fallbackJson) {
   };
 }
 function farmSyncGetInteriorBagSources(g) {
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const home = asObj2(g && g.home);
-  const interior = asObj2(g && g.interior);
-  const levels = interior ? Object.keys(interior).map((k) => asObj2(interior[k])) : [];
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const home = asObj3(g && g.home);
+  const interior = asObj3(g && g.interior);
+  const levels = interior ? Object.keys(interior).map((k) => asObj3(interior[k])) : [];
   return [home].concat(levels).filter(Boolean);
 }
 function farmSyncGetInteriorCollectiblesMerged(g) {
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const merged = {};
   farmSyncGetInteriorBagSources(g).forEach((bagSource) => {
-    const bag = asObj2(bagSource.collectibles != null ? bagSource.collectibles : bagSource.land && bagSource.land.collectibles);
+    const bag = asObj3(bagSource.collectibles != null ? bagSource.collectibles : bagSource.land && bagSource.land.collectibles);
     if (!bag) return;
     Object.entries(bag).forEach(([name, arr]) => {
       if (!Array.isArray(arr)) return;
@@ -55682,9 +56460,9 @@ function farmSyncGetInteriorCollectiblesMerged(g) {
 var INVENTORY_OWNED_BOOST_NAMES = ["Green Amulet", "Coder", "Gold Rush", "Prospector", "Wrangler", "Barn Manager", "Seed Specialist", "Lumberjack", "Logger", "Discord Mod", "Artist"];
 function farmSyncCollectEquippedAndPlacedNames(g) {
   const names = /* @__PURE__ */ new Set();
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const addEquippedFrom = (bumpkin) => {
-    const equipped = bumpkin && asObj2(bumpkin.equipped);
+    const equipped = bumpkin && asObj3(bumpkin.equipped);
     if (!equipped) return;
     Object.values(equipped).forEach((v) => {
       if (typeof v === "string" && v.trim()) names.add(v.trim());
@@ -55692,20 +56470,20 @@ function farmSyncCollectEquippedAndPlacedNames(g) {
   };
   addEquippedFrom(g && g.bumpkin);
   const farmHands = g && g.farmHands;
-  const farmHandsBumpkins = farmHands && (asObj2(farmHands.bumpkins) || (Array.isArray(farmHands.bumpkins) ? farmHands.bumpkins : null));
+  const farmHandsBumpkins = farmHands && (asObj3(farmHands.bumpkins) || (Array.isArray(farmHands.bumpkins) ? farmHands.bumpkins : null));
   if (farmHandsBumpkins) {
     const list = Array.isArray(farmHandsBumpkins) ? farmHandsBumpkins : Object.values(farmHandsBumpkins);
     list.forEach(addEquippedFrom);
   } else if (Array.isArray(farmHands)) {
     farmHands.forEach(addEquippedFrom);
-  } else if (asObj2(farmHands) && !("bumpkins" in farmHands)) {
+  } else if (asObj3(farmHands) && !("bumpkins" in farmHands)) {
     Object.values(farmHands).forEach(addEquippedFrom);
   }
-  const home = g && asObj2(g.home);
+  const home = g && asObj3(g.home);
   [g, home].concat(farmSyncGetInteriorBagSources(g)).forEach((bagSource) => {
     if (!bagSource) return;
     ["collectibles", "buildings"].forEach((key) => {
-      const bag = asObj2(bagSource[key] != null ? bagSource[key] : bagSource.land && bagSource.land[key]);
+      const bag = asObj3(bagSource[key] != null ? bagSource[key] : bagSource.land && bagSource.land[key]);
       if (!bag) return;
       Object.entries(bag).forEach(([name, arr]) => {
         if (!Array.isArray(arr) || !arr.length) return;
@@ -55718,7 +56496,7 @@ function farmSyncCollectEquippedAndPlacedNames(g) {
       });
     });
   });
-  const inv = asObj2(g && g.inventory);
+  const inv = asObj3(g && g.inventory);
   if (inv) {
     INVENTORY_OWNED_BOOST_NAMES.forEach((name) => {
       const raw = inv[name];
@@ -55729,11 +56507,11 @@ function farmSyncCollectEquippedAndPlacedNames(g) {
   return names;
 }
 function farmSyncHasLifetimeFarmerBanner(g) {
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const home = g && asObj2(g.home);
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const home = g && asObj3(g.home);
   for (const bagSource of [g, home].concat(farmSyncGetInteriorBagSources(g))) {
     if (!bagSource) continue;
-    const bag = asObj2(bagSource.collectibles != null ? bagSource.collectibles : bagSource.land && bagSource.land.collectibles);
+    const bag = asObj3(bagSource.collectibles != null ? bagSource.collectibles : bagSource.land && bagSource.land.collectibles);
     const arr = bag && bag["Lifetime Farmer Banner"];
     if (!Array.isArray(arr)) continue;
     if (arr.some((inst) => !inst || typeof inst !== "object" || !inst.removedAt)) return true;
@@ -55770,12 +56548,12 @@ function farmSyncHasVipBeetleBonus(g, at) {
 }
 var TRADING_SHRINE_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1e3;
 function farmSyncIsTradingShrineActive(g) {
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const home = g && asObj2(g.home);
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const home = g && asObj3(g.home);
   const now = Date.now();
   for (const bagSource of [g, home].concat(farmSyncGetInteriorBagSources(g))) {
     if (!bagSource) continue;
-    const bag = asObj2(bagSource.collectibles != null ? bagSource.collectibles : bagSource.land && bagSource.land.collectibles);
+    const bag = asObj3(bagSource.collectibles != null ? bagSource.collectibles : bagSource.land && bagSource.land.collectibles);
     const arr = bag && bag["Trading Shrine"];
     if (!Array.isArray(arr)) continue;
     for (const inst of arr) {
@@ -55788,7 +56566,7 @@ function farmSyncIsTradingShrineActive(g) {
   return false;
 }
 function farmSyncGetLimitedTimeBoostStatus(g, name, durationMs) {
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const status = {
     quantity: 0,
     activeCount: 0,
@@ -55796,8 +56574,8 @@ function farmSyncGetLimitedTimeBoostStatus(g, name, durationMs) {
   };
   if (!g) return status;
   const now = Date.now();
-  const buffsBag = asObj2(farmPanelField(g, "buffs"));
-  const buffEntry = buffsBag ? asObj2(buffsBag[name]) : null;
+  const buffsBag = asObj3(farmPanelField(g, "buffs"));
+  const buffEntry = buffsBag ? asObj3(buffsBag[name]) : null;
   if (buffEntry && typeof buffEntry.startedAt === "number") {
     const buffDuration = typeof buffEntry.durationMS === "number" ? buffEntry.durationMS : durationMs;
     const buffRemaining = buffEntry.startedAt + buffDuration - now;
@@ -55809,15 +56587,15 @@ function farmSyncGetLimitedTimeBoostStatus(g, name, durationMs) {
     }
     return status;
   }
-  const inv = asObj2(farmPanelField(g, "inventory"));
+  const inv = asObj3(farmPanelField(g, "inventory"));
   if (inv && inv[name] != null) {
     const q = typeof inv[name] === "string" ? parseFloat(inv[name]) : Number(inv[name]);
     if (!isNaN(q)) status.quantity = q;
   }
-  const home = asObj2(g.home);
+  const home = asObj3(g.home);
   for (const bagSource of [g, home].concat(farmSyncGetInteriorBagSources(g))) {
     if (!bagSource) continue;
-    const bag = asObj2(bagSource.collectibles != null ? bagSource.collectibles : bagSource.land && bagSource.land.collectibles);
+    const bag = asObj3(bagSource.collectibles != null ? bagSource.collectibles : bagSource.land && bagSource.land.collectibles);
     const arr = bag && bag[name];
     if (!Array.isArray(arr)) continue;
     for (const inst of arr) {
@@ -55977,9 +56755,9 @@ var FACTION_QUIVER_BOOST_IDS = ["faction_wings", "faction_quiver", "faction_quiv
 var FACTION_SHIELD_BOOST_IDS = ["faction_shield_res"];
 var FACTION_MEDALLION_BOOST_IDS = ["faction_medallion_cook"];
 function applyFarmAnimalAffectionToolsOnly(json) {
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const g = farmSyncExtractGameState(json);
-  const inv = asObj2(g && g.inventory) || {};
+  const inv = asObj3(g && g.inventory) || {};
   let changed = false;
   Object.keys(ANIMAL_LOVE_TOOL_LABELS).forEach((key) => {
     const label = ANIMAL_LOVE_TOOL_LABELS[key];
@@ -55996,9 +56774,9 @@ function applyFarmAnimalAffectionToolsOnly(json) {
   };
 }
 function applyFarmGreenThumbLegacyOnly(json) {
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const g = farmSyncExtractGameState(json);
-  const inv = asObj2(g && g.inventory) || {};
+  const inv = asObj3(g && g.inventory) || {};
   const raw = inv["Green Thumb"];
   const qty = typeof raw === "string" ? parseFloat(raw) : Number(raw);
   const owned = !isNaN(qty) && qty > 0;
@@ -56031,7 +56809,7 @@ function applyFarmBoostsOnly(json) {
   BOOSTS.forEach((b) => {
     if (b.source === "skill") return;
     if (b.limitedBoostName) {
-      if (getLimitedBoostRemainingSec(b.limitedBoostName) > 0 && !freshBoostIds.includes(b.id)) freshBoostIds.push(b.id);
+      if ((weatherAvgRaw(b.limitedBoostName) ? weatherAvgRaw(b.limitedBoostName).fraction * 86400 : getLimitedBoostRemainingSec(b.limitedBoostName)) > 0 && !freshBoostIds.includes(b.id)) freshBoostIds.push(b.id);
       return;
     }
     const bareName = (b.name || "").replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase();
@@ -56121,10 +56899,10 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
     touched: false
   };
   const g = farmSyncExtractGameState(json);
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const plotsBags = [g.crops, g.trees, g.stones, g.iron, g.gold, g.crimstones, g.oilReserves, g.lavaPits, g.saltFarm, g.sculptures, g.stock, g.flowers, g.fruitPatches, g.greenhouse, farmPanelField(g, "henHouse"), farmPanelField(g, "barn")];
-  const basicLandVal = asObj2(g.inventory) ? g.inventory["Basic Land"] : void 0;
-  const plotsLenSig = plotsBags.map((v) => asObj2(v) ? Object.keys(v).length : 0).join(",") + "|" + basicLandVal;
+  const basicLandVal = asObj3(g.inventory) ? g.inventory["Basic Land"] : void 0;
+  const plotsLenSig = plotsBags.map((v) => asObj3(v) ? Object.keys(v).length : 0).join(",") + "|" + basicLandVal;
   let plotsSig;
   if (plotsLenSig === __lastPlotsLenSig) {
     plotsSig = JSON.stringify({
@@ -56156,7 +56934,7 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
   __lastPlotsSig = plotsSig;
   __saveSyncSigs();
   let touched = false;
-  globalPlotCount = Object.keys(asObj2(g.crops) || {}).length;
+  globalPlotCount = Object.keys(asObj3(g.crops) || {}).length;
   saveGlobalPlotCount();
   globalPlotCountTouched = true;
   saveGlobalPlotCountTouched();
@@ -56176,7 +56954,7 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
     }
   }
   {
-    const inv = asObj2(g.inventory) || {};
+    const inv = asObj3(g.inventory) || {};
     const basicLandRaw = inv["Basic Land"];
     const basicLand = typeof basicLandRaw === "string" ? parseFloat(basicLandRaw) : Number(basicLandRaw);
     if (!isNaN(basicLand)) {
@@ -56192,7 +56970,7 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
     Crimstone: "crimstones"
   };
   Object.entries(resourceBagKeys).forEach(([resName, bagKey]) => {
-    const bag = asObj2(g[bagKey]) || {};
+    const bag = asObj3(g[bagKey]) || {};
     if (isTieredResource(resName)) {
       const t = getNodeTierCounts(resName);
       t.base = 0;
@@ -56210,10 +56988,10 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
       setNodeCount(resName, Object.keys(bag).length);
     }
   });
-  setNodeCount("Oil", Object.keys(asObj2(g.oilReserves) || {}).length);
-  setNodeCount("Lava Pit", Object.keys(asObj2(g.lavaPits) || {}).length);
+  setNodeCount("Oil", Object.keys(asObj3(g.oilReserves) || {}).length);
+  setNodeCount("Lava Pit", Object.keys(asObj3(g.lavaPits) || {}).length);
   {
-    const saltFarmObj = asObj2(g.saltFarm);
+    const saltFarmObj = asObj3(g.saltFarm);
     const level2 = saltFarmObj && (typeof saltFarmObj.level === "number" ? saltFarmObj.level : typeof saltFarmObj.level === "string" && saltFarmObj.level.trim() && !isNaN(Number(saltFarmObj.level)) ? Number(saltFarmObj.level) : null);
     if (level2 != null && typeof setSaltFarmLevel === "function") {
       setSaltFarmLevel(level2);
@@ -56227,8 +57005,8 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
     }
   }
   {
-    const sculpturesObj = asObj2(g.sculptures);
-    const saltSculptureObj = sculpturesObj && asObj2(sculpturesObj["Salt Sculpture"]);
+    const sculpturesObj = asObj3(g.sculptures);
+    const saltSculptureObj = sculpturesObj && asObj3(sculpturesObj["Salt Sculpture"]);
     const sculptLevelRaw = saltSculptureObj && saltSculptureObj.level;
     const sculptLevel = typeof sculptLevelRaw === "number" ? sculptLevelRaw : typeof sculptLevelRaw === "string" && sculptLevelRaw.trim() && !isNaN(Number(sculptLevelRaw)) ? Number(sculptLevelRaw) : null;
     if (sculptLevel != null && typeof setSculptureLevel === "function") {
@@ -56236,7 +57014,7 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
     }
   }
   {
-    const stockObj = asObj2(g.stock);
+    const stockObj = asObj3(g.stock);
     if (stockObj) {
       const parsed = {};
       Object.keys(stockObj).forEach((k) => {
@@ -56251,12 +57029,12 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
     }
   }
   {
-    const flowers = asObj2(g.flowers);
-    const bedsBag = flowers && asObj2(flowers.flowerBeds) || {};
+    const flowers = asObj3(g.flowers);
+    const bedsBag = flowers && asObj3(flowers.flowerBeds) || {};
     setHiveCount(Object.keys(bedsBag).length);
   }
   {
-    const fruitBag = asObj2(g.fruitPatches) || {};
+    const fruitBag = asObj3(g.fruitPatches) || {};
     const patchTotal = Object.keys(fruitBag).length;
     const freshFruitCounts = {};
     Object.keys(BASE_FRUITS).forEach((n) => {
@@ -56266,8 +57044,8 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
     saveFruitCounts();
   }
   {
-    const greenhouse = asObj2(g.greenhouse);
-    const potsBag = greenhouse && asObj2(greenhouse.pots) || {};
+    const greenhouse = asObj3(g.greenhouse);
+    const potsBag = greenhouse && asObj3(greenhouse.pots) || {};
     const freshGreenhouseCounts = {};
     Object.keys(BASE_GREENHOUSE).forEach((n) => {
       freshGreenhouseCounts[n] = 0;
@@ -56288,7 +57066,7 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
   }
   const ANIMAL_TYPES_TO_SYNC = ["chicken", "sheep", "cow", "pig"];
   ANIMAL_TYPES_TO_SYNC.forEach((type) => {
-    const bag = asObj2(farmSyncGetAnimalRecords(g, type)) || {};
+    const bag = asObj3(farmSyncGetAnimalRecords(g, type)) || {};
     if (!animalCounts[type]) animalCounts[type] = {
       level: 1,
       qty: 0
@@ -57666,9 +58444,9 @@ $("farmPanelDebugFertBtn").onclick = () => {
     return;
   }
   const g = farmSyncExtractGameState(farmPanelGameState);
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const firstOf = (bag) => {
-    const obj = asObj2(bag);
+    const obj = asObj3(bag);
     if (!obj) return "(bag missing)";
     const entries = Object.values(obj);
     return entries.length ? entries[0] : "(bag empty)";
@@ -57735,12 +58513,12 @@ $("farmPanelDebugCrowBtn").onclick = () => {
     return;
   }
   const g = farmSyncExtractGameState(farmPanelGameState);
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const mainCollectibles = asObj2(farmPanelField(g, "collectibles")) || {};
-  const home = asObj2(g && g.home);
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const mainCollectibles = asObj3(farmPanelField(g, "collectibles")) || {};
+  const home = asObj3(g && g.home);
   const homeCollectibles = farmSyncGetInteriorCollectiblesMerged(g);
-  const cropsBag = asObj2(farmPanelField(g, "crops")) || {};
-  const skills = asObj2(g && g.bumpkin && g.bumpkin.skills) || {};
+  const cropsBag = asObj3(farmPanelField(g, "crops")) || {};
+  const skills = asObj3(g && g.bumpkin && g.bumpkin.skills) || {};
   const hasSkill = (name) => Object.keys(skills).some((sn) => sn.trim().toLowerCase() === name.trim().toLowerCase());
   const lines = [];
   Object.entries(CROW_AOE_DEFS).forEach(([boostId, def]) => {
@@ -57883,8 +58661,8 @@ $("farmPanelDebugGnomeBtn").onclick = () => {
   }
   const g = farmSyncExtractGameState(farmPanelGameState);
   const lines = [];
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const mainCollectibles = asObj2(farmPanelField(g, "collectibles")) || {};
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const mainCollectibles = asObj3(farmPanelField(g, "collectibles")) || {};
   ["Gnome", "Cobalt", "Clementine"].forEach((name) => {
     lines.push(`
 ===== ${name} =====`);
@@ -57914,7 +58692,7 @@ $("farmPanelDebugGnomeBtn").onclick = () => {
   if (gnomePos) {
     lines.push("\n===== Plot directly above Gnome (the only plot the boost can ever apply to) =====");
     lines.push(`Expected plot coordinates: x:${gnomePos.x}, y:${gnomePos.y - 1}`);
-    const cropsBag = asObj2(farmPanelField(g, "crops")) || {};
+    const cropsBag = asObj3(farmPanelField(g, "crops")) || {};
     const match = Object.entries(cropsBag).find(([, plot]) => plot && plot.x === gnomePos.x && plot.y === gnomePos.y - 1);
     if (!match) {
       lines.push("No crop plot found at that exact coordinate \u2014 either nothing is planted there, or the plot's own x/y in your sync data doesn't match the Gnome's x/y-1.");
@@ -57927,7 +58705,7 @@ $("farmPanelDebugGnomeBtn").onclick = () => {
         lines.push(`Tier of "${cropName}" = ${tierLabel} (Gnome only boosts Medium/Advanced tier crops)`);
         const bonus = farmPanelGnomeAOEBonus(g, plot);
         lines.push(`farmPanelGnomeAOEBonus(g, plot) = ${bonus}`);
-        const aoeState = asObj2(farmPanelField(g, "aoe")) || {};
+        const aoeState = asObj3(farmPanelField(g, "aoe")) || {};
         lines.push(`g.aoe["Gnome"] raw = ${JSON.stringify(aoeState["Gnome"])}`);
       }
     }
@@ -57997,9 +58775,9 @@ $("farmPanelDebugFactionBtn").onclick = () => {
     return;
   }
   const g = farmSyncExtractGameState(farmPanelGameState);
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const lines = [];
-  const equipped = g && g.bumpkin && asObj2(g.bumpkin.equipped);
+  const equipped = g && g.bumpkin && asObj3(g.bumpkin.equipped);
   lines.push("===== g.bumpkin.equipped (raw) =====");
   lines.push(equipped ? JSON.stringify(equipped, null, 2) : "(missing \u2014 g.bumpkin.equipped is not an object)");
   lines.push("\n===== g.farmHands (raw shape check) =====");
@@ -58007,7 +58785,7 @@ $("farmPanelDebugFactionBtn").onclick = () => {
   if (!farmHandsRaw) {
     lines.push("(missing \u2014 g.farmHands is not present on this payload)");
   } else {
-    const fhBumpkinsObj = asObj2(farmHandsRaw.bumpkins);
+    const fhBumpkinsObj = asObj3(farmHandsRaw.bumpkins);
     const fhBumpkinsArr = Array.isArray(farmHandsRaw.bumpkins) ? farmHandsRaw.bumpkins : null;
     let fhList = [];
     if (fhBumpkinsObj) {
@@ -58019,18 +58797,18 @@ $("farmPanelDebugFactionBtn").onclick = () => {
     } else if (Array.isArray(farmHandsRaw)) {
       fhList = farmHandsRaw.map((b, i) => [String(i), b]);
       lines.push(`g.farmHands itself is an ARRAY with ${fhList.length} entr${fhList.length === 1 ? "y" : "ies"}.`);
-    } else if (asObj2(farmHandsRaw)) {
+    } else if (asObj3(farmHandsRaw)) {
       fhList = Object.entries(farmHandsRaw);
       lines.push(`g.farmHands itself is an OBJECT (no .bumpkins key) with ${fhList.length} entr${fhList.length === 1 ? "y" : "ies"}.`);
     } else {
       lines.push("g.farmHands is present but not an object/array this tool recognizes: " + typeof farmHandsRaw);
     }
     fhList.forEach(([id, bumpkin]) => {
-      const eq = bumpkin && asObj2(bumpkin.equipped);
+      const eq = bumpkin && asObj3(bumpkin.equipped);
       lines.push(`  farm hand [${id}] equipped: ${eq ? JSON.stringify(eq) : "(no .equipped object)"}`);
     });
   }
-  const inv = asObj2(g && g.inventory);
+  const inv = asObj3(g && g.inventory);
   lines.push('\n===== g.inventory["Green Amulet"] (raw) =====');
   if (!inv) {
     lines.push("(missing \u2014 g.inventory is not an object)");
@@ -58425,8 +59203,8 @@ function clearManualBudsAndPets() {
   }
 }
 function syncBudsFromFarmData(g) {
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const budsBag = asObj2(farmPanelField(g, "buds")) || {};
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const budsBag = asObj3(farmPanelField(g, "buds")) || {};
   const realBudIds = Object.keys(budsBag);
   const touched = {
     greenhouse: false,
@@ -58560,10 +59338,10 @@ function farmSyncGetPlotFertName(plot, subKey) {
   return null;
 }
 function syncFertilizersFromFarmData(g) {
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const foundIds = /* @__PURE__ */ new Set();
   const scanBag = (bag, subKey) => {
-    const obj = asObj2(bag);
+    const obj = asObj3(bag);
     if (!obj) return;
     Object.values(obj).forEach((plot) => {
       const fertName = farmSyncGetPlotFertName(plot, subKey);
@@ -58697,12 +59475,12 @@ function farmSyncGetCoords(obj) {
   };
 }
 function syncCrowAoeOverrides(g) {
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const mainCollectibles = asObj2(farmPanelField(g, "collectibles")) || {};
-  const home = asObj2(g && g.home);
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const mainCollectibles = asObj3(farmPanelField(g, "collectibles")) || {};
+  const home = asObj3(g && g.home);
   const homeCollectibles = farmSyncGetInteriorCollectiblesMerged(g);
-  const cropsBag = asObj2(farmPanelField(g, "crops")) || {};
-  const skills = asObj2(g && g.bumpkin && g.bumpkin.skills) || {};
+  const cropsBag = asObj3(farmPanelField(g, "crops")) || {};
+  const skills = asObj3(g && g.bumpkin && g.bumpkin.skills) || {};
   const hasSkill = (name) => Object.keys(skills).some((sn) => sn.trim().toLowerCase() === name.trim().toLowerCase());
   let anyChange = false;
   Object.entries(CROW_AOE_DEFS).forEach(([boostId, def]) => {
@@ -65832,8 +66610,8 @@ function esClampSection(which) {
 function esDetectCollectiblePlaced(name) {
   if (!farmPanelGameState || typeof farmSyncExtractGameState !== "function") return false;
   const g = farmSyncExtractGameState(farmPanelGameState);
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const main = asObj2(typeof farmPanelField === "function" ? farmPanelField(g, "collectibles") : g && g.collectibles) || {};
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const main = asObj3(typeof farmPanelField === "function" ? farmPanelField(g, "collectibles") : g && g.collectibles) || {};
   const homeCollectibles = farmSyncGetInteriorCollectiblesMerged(g);
   const a = main[name];
   const b = homeCollectibles[name];
@@ -65843,8 +66621,8 @@ function esDetectCollectiblePlaced(name) {
 function esDetectWearableEquipped(name) {
   if (!farmPanelGameState || typeof farmSyncExtractGameState !== "function") return false;
   const g = farmSyncExtractGameState(farmPanelGameState);
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const equipped = g && g.bumpkin && asObj2(g.bumpkin.equipped);
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const equipped = g && g.bumpkin && asObj3(g.bumpkin.equipped);
   if (!equipped) return false;
   return Object.values(equipped).some((v) => typeof v === "string" && v.trim() === name);
 }
@@ -68723,6 +69501,7 @@ function computeGuideResourceFallback(name) {
   return unitProfit * fig.yieldPer * (86400 / fig.timeSec);
 }
 function computeDailyProfitProjection(card2, cycleCount) {
+  if (card2.tornadoBuilding) cycleCount = cycleCount * weatherBuildingFactor(card2.tornadoBuilding);
   const effectiveName = card2.displayName || card2.name;
   const marketId = farmPanelGetMarketId(effectiveName);
   const useAverage = !!card2.displayName || dailyProfitCalcMode !== "live";
@@ -71766,6 +72545,10 @@ var FRENZIED_FISH_CRIT = [50, 50, 0];
 function getFrenziedFishInfo() {
   if (!isSkillActive("skill_frenzied_fish")) return null;
   const i = Math.min(Math.max(getAscensionRank("skill_frenzied_fish"), 1), 3) - 1;
+  if (weatherModeNow) return {
+    flat: FRENZIED_FISH_WEATHER_RANKS.flat[i],
+    crit: FRENZIED_FISH_WEATHER_RANKS.crit[i]
+  };
   return {
     flat: FRENZIED_FISH_FLAT2[i],
     crit: FRENZIED_FISH_CRIT[i]
@@ -71835,7 +72618,10 @@ function fishCatchYieldMult(tier) {
   if (tier === "basic") mult += caveSkillValue("skill_fishy_chance") / 100;
   if (tier === "advanced") mult += caveSkillValue("skill_fishy_roll") / 100;
   if (tier === "expert") mult += caveSkillValue("skill_fishy_gamble") / 100;
-  if (fishFrenzyOn) mult += getFrenziedFishExtra();
+  if (weatherModeNow && !simWeatherMode) {
+    const frenzyShare = fishFrenzyOn ? 1 : weatherPlanFraction("fishFrenzy");
+    if (frenzyShare > 0) mult += frenzyShare * (weatherPlanValue("fishFrenzy", 0.4) + getFrenziedFishExtra());
+  } else if (fishFrenzyOn) mult += getFrenziedFishExtra();
   if (typeof fishingBoostYieldAdd === "function") mult += fishingBoostYieldAdd(tier);
   return mult;
 }
@@ -73145,11 +73931,11 @@ function farmSyncExtractPetTraits(pet) {
   };
 }
 function farmSyncFlattenPetBag(topBag, merged) {
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   if (!topBag) return;
   Object.keys(topBag).forEach((catKey) => {
     if (catKey !== "common" && catKey !== "nfts") return;
-    const cat = asObj2(topBag[catKey]);
+    const cat = asObj3(topBag[catKey]);
     if (!cat) return;
     Object.keys(cat).forEach((petKey) => {
       const id = catKey + ":" + petKey;
@@ -73158,12 +73944,12 @@ function farmSyncFlattenPetBag(topBag, merged) {
   });
 }
 function farmSyncGetPetRecords(g, allowHeuristic) {
-  const asObj2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const merged = {};
-  farmSyncFlattenPetBag(asObj2(farmPanelField(g, "pets")), merged);
+  farmSyncFlattenPetBag(asObj3(farmPanelField(g, "pets")), merged);
   if (!Object.keys(merged).length) {
     const found = farmSyncFindBagByNameHeuristic(g, /^pets$/i, 4);
-    if (found) farmSyncFlattenPetBag(asObj2(found.value), merged);
+    if (found) farmSyncFlattenPetBag(asObj3(found.value), merged);
   }
   return merged;
 }
@@ -73268,15 +74054,15 @@ function syncPetsFromFarmData(g) {
 function isPetFoodChecked(name) {
   return petFoodChecks[name] !== false;
 }
-function petBoostSum(field2) {
+function petBoostSum(field3) {
   let sum = 0;
   PET_BOOSTS.forEach((b) => {
-    if (isBoostActive(b.id) && b[field2]) sum += b[field2];
+    if (isBoostActive(b.id) && b[field3]) sum += b[field3];
   });
   return sum;
 }
-function petBoostActiveWithField(field2) {
-  return PET_BOOSTS.some((b) => isBoostActive(b.id) && b[field2]);
+function petBoostActiveWithField(field3) {
+  return PET_BOOSTS.some((b) => isBoostActive(b.id) && b[field3]);
 }
 function petFetchConfig(petType) {
   const cat = PET_CATEGORIES[petType];
