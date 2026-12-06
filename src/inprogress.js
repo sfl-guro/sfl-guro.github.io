@@ -3134,6 +3134,7 @@ function farmPanelComputeInProgressRaw(json, opts) {
         remainingSec: remainingSec,
         readyAtMs: !ready && schedule.readyAtMs != null ? schedule.readyAtMs : null,
         stallAtMs: !ready && schedule.stallAtMs != null ? schedule.stallAtMs : null,
+        idleSec: !ready && schedule.idleMs > 0 ? schedule.idleMs / 1e3 : 0,
         mapPos: farmPanelMapPos(hiveId, hive, 1, 1)
       });
     });
@@ -5546,7 +5547,8 @@ function farmPanelComputeInProgressOnce(json) {
         ready: n.ready === true,
         remainingSec: typeof n.remainingSec === "number" ? n.remainingSec : null,
         readyAtMs: typeof n.readyAtMs === "number" ? n.readyAtMs : null,
-        stallAtMs: typeof n.stallAtMs === "number" ? n.stallAtMs : null
+        stallAtMs: typeof n.stallAtMs === "number" ? n.stallAtMs : null,
+        idleSec: typeof n.idleSec === "number" ? n.idleSec : 0
       }));
     }
     return {
