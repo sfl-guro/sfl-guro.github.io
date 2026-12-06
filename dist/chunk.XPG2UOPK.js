@@ -2728,14 +2728,18 @@ function computeHiveSchedule(hive, nowMs, flowerReadyAt) {
   const cuts = Array.from(new Set(ahead.flatMap((s) => [s.at, s.until]))).sort((a, b) => a - b);
   let remaining = HIVE_FULL_RAW - produced;
   let lastEnd = null;
+  let idleMs = cuts.length ? cuts[0] - nowMs : 0;
   for (let i = 0; i < cuts.length - 1; i++) {
     const a = cuts[i];
     const b = cuts[i + 1];
     const rate = ahead.reduce((r, s) => s.at <= a && s.until >= b ? r + s.rate : r, 0);
-    if (rate <= 0) continue;
+    if (rate <= 0) {
+      idleMs += b - a;
+      continue;
+    }
     const gain = (b - a) * rate;
     if (gain >= remaining) {
-      return { produced, ready: false, readyAtMs: a + remaining / rate, stallAtMs: null, upcoming: true };
+      return { produced, ready: false, readyAtMs: a + remaining / rate, stallAtMs: null, upcoming: true, idleMs };
     }
     remaining -= gain;
     lastEnd = b;
@@ -16350,13 +16354,14 @@ function renderBeehiveListHtml(honeyHiveDetails) {
     if (h.ready || h.fillPct >= 100) {
       timeHtml = `<span class="hive-time-pill guro-frame is-ready">Full</span>`;
     } else if (h.remainingSec != null) {
-      timeHtml = `<span class="hive-time-pill guro-frame farm-countdown" data-base="${h.remainingSec}">${hiveCountdownText(h.remainingSec)}</span>${h.readyAtMs != null ? `<span class="hive-time-clock">${hiveClockText(h.readyAtMs)}</span>` : ""}`;
+      const idleTitle = h.idleSec > 60 ? ` title="Includes ${escapeHtml(hiveCountdownText(h.idleSec))} with no flower attached. The game queues this hive's next flower after another hive frees it up, so it can take longer than 24h."` : "";
+      timeHtml = `<span class="hive-time-pill guro-frame farm-countdown"${idleTitle} data-base="${h.remainingSec}">${hiveCountdownText(h.remainingSec)}</span>${h.readyAtMs != null ? `<span class="hive-time-clock">${hiveClockText(h.readyAtMs)}</span>` : ""}`;
     } else if (h.stallAtMs != null) {
       timeHtml = `<span class="hive-time-pill guro-frame is-idle" title="The attached flower runs out before this hive is full. It needs another flower.">Stalls</span><span class="hive-time-clock">${hiveClockText(h.stallAtMs)}</span>`;
     } else {
       timeHtml = `<span class="hive-time-pill guro-frame is-idle">No flower</span>`;
     }
-    return `<div class="hive-row"><div class="hive-main"><span class="hive-jar">${beehiveIcon}</span><div class="hive-info"><div class="hive-line"><span class="hive-qty">+${(Math.floor(h.currentQty * 100) / 100).toFixed(2)}</span>${honeyIcon}<span class="hive-pct">${h.fillPct.toFixed(1)}%</span></div>${swarmHtml}</div></div><div class="hive-time">${timeHtml}</div></div>`;
+    return `<div class="hive-row"><div class="hive-main"><span class="hive-jar">${beehiveIcon}</span><div class="hive-info"><div class="hive-line"><span class="hive-qty">+${(Math.floor(h.currentQty * 100) / 100).toFixed(2)}</span>${honeyIcon}<span class="hive-pct">${(Math.floor(h.fillPct * 100 + 1e-7) / 100).toFixed(2)}%</span></div>${swarmHtml}</div></div><div class="hive-time">${timeHtml}</div></div>`;
   }).join("");
   return `<div class="lib-section-title" style="margin-top:10px;">\u{1F41D} Bee Hives</div><div class="hive-list">${rows}</div>`;
 }
@@ -35256,6 +35261,7 @@ function farmPanelComputeInProgressRaw(json, opts) {
         remainingSec,
         readyAtMs: !ready && schedule.readyAtMs != null ? schedule.readyAtMs : null,
         stallAtMs: !ready && schedule.stallAtMs != null ? schedule.stallAtMs : null,
+        idleSec: !ready && schedule.idleMs > 0 ? schedule.idleMs / 1e3 : 0,
         mapPos: farmPanelMapPos(hiveId, hive, 1, 1)
       });
     });
@@ -37619,7 +37625,8 @@ function farmPanelComputeInProgressOnce(json) {
         ready: n.ready === true,
         remainingSec: typeof n.remainingSec === "number" ? n.remainingSec : null,
         readyAtMs: typeof n.readyAtMs === "number" ? n.readyAtMs : null,
-        stallAtMs: typeof n.stallAtMs === "number" ? n.stallAtMs : null
+        stallAtMs: typeof n.stallAtMs === "number" ? n.stallAtMs : null,
+        idleSec: typeof n.idleSec === "number" ? n.idleSec : 0
       }));
     }
     return {

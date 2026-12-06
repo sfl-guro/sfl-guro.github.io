@@ -2694,13 +2694,14 @@ export function renderBeehiveListHtml(honeyHiveDetails) {
     if (h.ready || h.fillPct >= 100) {
       timeHtml = `<span class="hive-time-pill guro-frame is-ready">Full</span>`;
     } else if (h.remainingSec != null) {
-      timeHtml = `<span class="hive-time-pill guro-frame farm-countdown" data-base="${h.remainingSec}">${hiveCountdownText(h.remainingSec)}</span>${h.readyAtMs != null ? `<span class="hive-time-clock">${hiveClockText(h.readyAtMs)}</span>` : ""}`;
+      const idleTitle = h.idleSec > 60 ? ` title="Includes ${escapeHtml(hiveCountdownText(h.idleSec))} with no flower attached. The game queues this hive's next flower after another hive frees it up, so it can take longer than 24h."` : "";
+      timeHtml = `<span class="hive-time-pill guro-frame farm-countdown"${idleTitle} data-base="${h.remainingSec}">${hiveCountdownText(h.remainingSec)}</span>${h.readyAtMs != null ? `<span class="hive-time-clock">${hiveClockText(h.readyAtMs)}</span>` : ""}`;
     } else if (h.stallAtMs != null) {
       timeHtml = `<span class="hive-time-pill guro-frame is-idle" title="The attached flower runs out before this hive is full. It needs another flower.">Stalls</span><span class="hive-time-clock">${hiveClockText(h.stallAtMs)}</span>`;
     } else {
       timeHtml = `<span class="hive-time-pill guro-frame is-idle">No flower</span>`;
     }
-    return `<div class="hive-row"><div class="hive-main"><span class="hive-jar">${beehiveIcon}</span><div class="hive-info"><div class="hive-line"><span class="hive-qty">+${(Math.floor(h.currentQty * 100) / 100).toFixed(2)}</span>${honeyIcon}<span class="hive-pct">${h.fillPct.toFixed(1)}%</span></div>${swarmHtml}</div></div><div class="hive-time">${timeHtml}</div></div>`;
+    return `<div class="hive-row"><div class="hive-main"><span class="hive-jar">${beehiveIcon}</span><div class="hive-info"><div class="hive-line"><span class="hive-qty">+${(Math.floor(h.currentQty * 100) / 100).toFixed(2)}</span>${honeyIcon}<span class="hive-pct">${(Math.floor(h.fillPct * 100 + 1e-7) / 100).toFixed(2)}%</span></div>${swarmHtml}</div></div><div class="hive-time">${timeHtml}</div></div>`;
   }).join("");
   return `<div class="lib-section-title" style="margin-top:10px;">🐝 Bee Hives</div><div class="hive-list">${rows}</div>`;
 }

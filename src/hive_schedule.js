@@ -51,14 +51,18 @@ export function computeHiveSchedule(hive, nowMs, flowerReadyAt) {
   const cuts = Array.from(new Set(ahead.flatMap(s => [ s.at, s.until ]))).sort((a, b) => a - b);
   let remaining = HIVE_FULL_RAW - produced;
   let lastEnd = null;
+  let idleMs = cuts.length ? cuts[0] - nowMs : 0;
   for (let i = 0; i < cuts.length - 1; i++) {
     const a = cuts[i];
     const b = cuts[i + 1];
     const rate = ahead.reduce((r, s) => s.at <= a && s.until >= b ? r + s.rate : r, 0);
-    if (rate <= 0) continue;
+    if (rate <= 0) {
+      idleMs += b - a;
+      continue;
+    }
     const gain = (b - a) * rate;
     if (gain >= remaining) {
-      return { produced: produced, ready: false, readyAtMs: a + remaining / rate, stallAtMs: null, upcoming: true };
+      return { produced: produced, ready: false, readyAtMs: a + remaining / rate, stallAtMs: null, upcoming: true, idleMs: idleMs };
     }
     remaining -= gain;
     lastEnd = b;
