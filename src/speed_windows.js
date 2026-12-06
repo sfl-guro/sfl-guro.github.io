@@ -1,3 +1,5 @@
+import { floodWindows as weatherFloodWindows, sunShowerWindows as weatherSunShowerWindows, withoutWindows } from "./weather.js";
+
 const HOUR_MS = 60 * 60 * 1e3;
 
 const DAY_MS = 24 * HOUR_MS;
@@ -278,38 +280,41 @@ function keepOf(extend) {
 
 export function cropPlotWindows(g, extend) {
   const keep = keepOf(extend);
-  return [ ...boostWindowsFor(g, "Sparrow Shrine", CROP_PLOT_SPEED["Sparrow Shrine"], keep("Sparrow Shrine")), ...boostWindowsFor(g, "Harvest Hourglass", CROP_PLOT_SPEED["Harvest Hourglass"], keep("Harvest Hourglass")), ...mergedTotemWindows(g, CROP_PLOT_SPEED["Super Totem"], extend), ...powerHourWindows(g), ...sunshowerWindows(g), ...sunshowerGuardianWindows(g) ];
+  const weatherSun = weatherSunShowerWindows(g);
+  const calendarSun = withoutWindows([ ...sunshowerWindows(g), ...sunshowerGuardianWindows(g) ], weatherSun);
+  return [ ...boostWindowsFor(g, "Sparrow Shrine", CROP_PLOT_SPEED["Sparrow Shrine"], keep("Sparrow Shrine")), ...boostWindowsFor(g, "Harvest Hourglass", CROP_PLOT_SPEED["Harvest Hourglass"], keep("Harvest Hourglass")), ...mergedTotemWindows(g, CROP_PLOT_SPEED["Super Totem"], extend), ...powerHourWindows(g), ...calendarSun, ...weatherSun, ...weatherFloodWindows(g) ];
 }
 
 export function treeWindows(g, extend) {
   const keep = keepOf(extend);
-  return [ ...mergedTotemWindows(g, TREE_SPEED.totem, extend), ...boostWindowsFor(g, "Timber Hourglass", TREE_SPEED["Timber Hourglass"], keep("Timber Hourglass")), ...boostWindowsFor(g, "Badger Shrine", TREE_SPEED["Badger Shrine"], keep("Badger Shrine")) ];
+  return [ ...mergedTotemWindows(g, TREE_SPEED.totem, extend), ...boostWindowsFor(g, "Timber Hourglass", TREE_SPEED["Timber Hourglass"], keep("Timber Hourglass")), ...boostWindowsFor(g, "Badger Shrine", TREE_SPEED["Badger Shrine"], keep("Badger Shrine")), ...weatherFloodWindows(g) ];
 }
 
 export function mineWindows(g, family, extend) {
   const keep = keepOf(extend);
-  if (family === "crimstone") return boostWindowsFor(g, "Mole Shrine", MINE_SPEED["Mole Shrine"], keep("Mole Shrine"));
+  const flood = weatherFloodWindows(g);
+  if (family === "crimstone") return [ ...boostWindowsFor(g, "Mole Shrine", MINE_SPEED["Mole Shrine"], keep("Mole Shrine")), ...flood ];
   if (family === "stone") {
-    return [ ...mergedTotemWindows(g, MINE_SPEED.totem, extend), ...boostWindowsFor(g, "Ore Hourglass", MINE_SPEED["Ore Hourglass"], keep("Ore Hourglass")), ...boostWindowsFor(g, "Badger Shrine", MINE_SPEED["Badger Shrine"], keep("Badger Shrine")) ];
+    return [ ...mergedTotemWindows(g, MINE_SPEED.totem, extend), ...boostWindowsFor(g, "Ore Hourglass", MINE_SPEED["Ore Hourglass"], keep("Ore Hourglass")), ...boostWindowsFor(g, "Badger Shrine", MINE_SPEED["Badger Shrine"], keep("Badger Shrine")), ...flood ];
   }
   if (family === "iron" || family === "gold") {
-    return [ ...mergedTotemWindows(g, MINE_SPEED.totem, extend), ...boostWindowsFor(g, "Ore Hourglass", MINE_SPEED["Ore Hourglass"], keep("Ore Hourglass")), ...boostWindowsFor(g, "Mole Shrine", MINE_SPEED["Mole Shrine"], keep("Mole Shrine")) ];
+    return [ ...mergedTotemWindows(g, MINE_SPEED.totem, extend), ...boostWindowsFor(g, "Ore Hourglass", MINE_SPEED["Ore Hourglass"], keep("Ore Hourglass")), ...boostWindowsFor(g, "Mole Shrine", MINE_SPEED["Mole Shrine"], keep("Mole Shrine")), ...flood ];
   }
-  return [];
+  return flood;
 }
 
 export function fruitWindows(g, extend) {
   const keep = keepOf(extend);
-  return [ ...mergedTotemWindows(g, FRUIT_SPEED.totem, extend), ...boostWindowsFor(g, "Orchard Hourglass", FRUIT_SPEED["Orchard Hourglass"], keep("Orchard Hourglass")), ...boostWindowsFor(g, "Toucan Shrine", FRUIT_SPEED["Toucan Shrine"], keep("Toucan Shrine")) ];
+  return [ ...mergedTotemWindows(g, FRUIT_SPEED.totem, extend), ...boostWindowsFor(g, "Orchard Hourglass", FRUIT_SPEED["Orchard Hourglass"], keep("Orchard Hourglass")), ...boostWindowsFor(g, "Toucan Shrine", FRUIT_SPEED["Toucan Shrine"], keep("Toucan Shrine")), ...weatherFloodWindows(g) ];
 }
 
 export function flowerWindows(g, extend) {
   const keep = keepOf(extend);
-  return [ ...boostWindowsFor(g, "Blossom Hourglass", FLOWER_SPEED["Blossom Hourglass"], keep("Blossom Hourglass")), ...boostWindowsFor(g, "Moth Shrine", FLOWER_SPEED["Moth Shrine"], keep("Moth Shrine")) ];
+  return [ ...boostWindowsFor(g, "Blossom Hourglass", FLOWER_SPEED["Blossom Hourglass"], keep("Blossom Hourglass")), ...boostWindowsFor(g, "Moth Shrine", FLOWER_SPEED["Moth Shrine"], keep("Moth Shrine")), ...weatherFloodWindows(g) ];
 }
 
 export function oilWindows(g, extend) {
-  return boostWindowsFor(g, "Stag Shrine", OIL_SPEED["Stag Shrine"], keepOf(extend)("Stag Shrine"));
+  return [ ...boostWindowsFor(g, "Stag Shrine", OIL_SPEED["Stag Shrine"], keepOf(extend)("Stag Shrine")), ...weatherFloodWindows(g) ];
 }
 
 export function animalWindows(g, animalType, extend) {
