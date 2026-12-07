@@ -4,8 +4,11 @@ import * as ui from "./ui.js";
 import { boostsBySubjectHtml } from "./rescalc_boosts.js";
 import { saveCmQueue, saveCmOilTank } from "./storage.js";
 import { applySelection, currentRatio } from "./gem_packs.js";
+import { seasonCardsHtml, loadSavedSeason, saveSeason } from "./rescalc_shared.js";
 
 const STORE_KEY = "guro_rc_cropmachine_v1";
+
+const SEASON_KEY = "guro_rc_cropmachine_season_v1";
 
 const MODULES = [ {
   key: "I",
@@ -23,6 +26,7 @@ const MODULES = [ {
 
 let host = null;
 let state = null;
+let season = null;
 let popup = null;
 let overlayEl = null;
 let promptEl = null;
@@ -228,6 +232,7 @@ function seedCellsHtml() {
 function pickerHtml() {
   return `<section class="rc-block guro-frame" aria-label="Crop Machine">
     <div class="rc-block-title">Crop Machine</div>
+    <div class="rc-seasons" id="rcSeasons">${seasonCardsHtml(season)}</div>
     ${modulesHtml()}
     <div class="rc-crops" id="rcCrops">${seedCellsHtml()}</div>
   </section>`;
@@ -315,9 +320,10 @@ function noteHtml() {
 function resultsHtml() {
   const res = computeAll();
   return `<section class="rc-block guro-frame" aria-label="Crop Machine results">
-    <div class="rc-tools rc-tools-two">
+    <div class="rc-tools rc-tools-three">
       <button type="button" class="rc-tool guro-frame" data-rc-open="skills">Skills</button>
       <button type="button" class="rc-tool guro-frame" data-rc-open="boost">Boost</button>
+      <button type="button" class="rc-tool guro-frame" data-rc-open="weather">Weather</button>
     </div>
     <div class="rc-note">Plots ${calc.getCropMachinePlots()} · Oil use ×${n2(calc.computeCropMachineOilMult())} per hour · Queue ${calc.getCropMachineQueueSlots()} packs</div>
     ${noteHtml()}
@@ -675,7 +681,17 @@ function onClick(e) {
     refreshResults();
     return;
   }
+  const seasonBtn = e.target.closest("[data-rc-season]");
+  if (seasonBtn) {
+    season = seasonBtn.getAttribute("data-rc-season");
+    calc.setSeasonOverride(season);
+    prices.invalidateCostCache();
+    saveSeason(SEASON_KEY, season);
+    refreshResults();
+    return;
+  }
   const open = e.target.closest("[data-rc-open]");
+  if (open && open.getAttribute("data-rc-open") === "weather") return;
   if (open && !open.disabled) {
     openPopup(open.getAttribute("data-rc-open"));
     return;
@@ -760,6 +776,8 @@ function onExternalChange() {
 
 export function mountCropMachineCalculator(root) {
   host = root;
+  season = loadSavedSeason(SEASON_KEY);
+  calc.setSeasonOverride(season);
   prices.invalidateCostCache();
   state = loadState();
   detailsOpen = false;
@@ -776,6 +794,7 @@ export function mountCropMachineCalculator(root) {
 }
 
 export function unmountCropMachineCalculator() {
+  calc.setSeasonOverride(null);
   prices.invalidateCostCache();
   if (popup) destroyPopup();
   if (promptEl) {

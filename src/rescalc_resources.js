@@ -4,7 +4,7 @@ import * as ui from "./ui.js";
 import { boostsBySubjectHtml } from "./rescalc_boosts.js";
 import { farmPanelGetMarketPriceFlower } from "./inprogress.js";
 import { applySelection, currentRatio } from "./gem_packs.js";
-import { toolRestockShareCount, toolRestockIconsHtml } from "./rescalc_shared.js";
+import { toolRestockShareCount, toolRestockIconsHtml, seasonCardsHtml, normalizeSeason } from "./rescalc_shared.js";
 
 const STORE_KEY = "guro_rc_resources_v1";
 
@@ -65,6 +65,7 @@ function iconNameOf(n) {
 function loadState() {
   const base = {
     mode: "restock",
+    season: normalizeSeason(calc.previewSeason),
     selected: [],
     cycles: {}
   };
@@ -72,6 +73,7 @@ function loadState() {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
     if (raw && typeof raw === "object") {
       if (raw.mode === "24h" || raw.mode === "restock") base.mode = raw.mode;
+      if (calc.SEASON_ORDER.includes(raw.season)) base.season = raw.season;
       if (Array.isArray(raw.selected)) base.selected = raw.selected.filter(isResource);
       if (raw.cycles && typeof raw.cycles === "object") Object.keys(raw.cycles).forEach(k => {
         const v = Math.floor(Number(raw.cycles[k]));
@@ -382,6 +384,7 @@ function modeNoteHtml(rows) {
 function pickerHtml() {
   return `<section class="rc-block guro-frame" aria-label="Mining Calculator">
     <div class="rc-block-title">Mining Calculator</div>
+    <div class="rc-seasons" id="rcSeasons">${seasonCardsHtml(state.season)}</div>
     <div class="rc-crops" id="rcCrops">${cropCellsHtml()}</div>
   </section>`;
 }
@@ -394,6 +397,7 @@ function resultsHtml() {
       <button type="button" class="rc-tool guro-frame" data-rc-open="skills">Skills</button>
       <button type="button" class="rc-tool guro-frame" data-rc-open="boost">Boost</button>
       <button type="button" class="rc-tool guro-frame" data-rc-open="nodes">Nodes</button>
+      <button type="button" class="rc-tool guro-frame" data-rc-open="weather">Weather</button>
     </div>
     ${modeNoteHtml(rows)}
     <div id="rcResults">${tilesHtml(rows)}${valuesHtml(rows)}</div>
@@ -913,6 +917,17 @@ function onClick(e) {
     refreshResults();
     return;
   }
+  const season = e.target.closest("[data-rc-season]");
+  if (season) {
+    state.season = season.getAttribute("data-rc-season");
+    calc.setSeasonOverride(state.season);
+    prices.invalidateCostCache();
+    saveState();
+    const seasons = host.querySelector("#rcSeasons");
+    if (seasons) seasons.innerHTML = seasonCardsHtml(state.season);
+    refreshResults();
+    return;
+  }
   const mode = e.target.closest("[data-rc-mode]");
   if (mode) {
     setMode(mode.getAttribute("data-rc-mode"));
@@ -999,6 +1014,8 @@ export function mountResourcesCalculator(root, appApi) {
   api = appApi;
   prices.invalidateCostCache();
   state = loadState();
+  calc.setSeasonOverride(state.season);
+  prices.invalidateCostCache();
   detailsOpen = false;
   syncGemRatio();
   host.addEventListener("click", onClick);
@@ -1014,6 +1031,7 @@ export function mountResourcesCalculator(root, appApi) {
 }
 
 export function unmountResourcesCalculator() {
+  calc.setSeasonOverride(null);
   calc.setAutoMaterialModes({});
   prices.invalidateCostCache();
   if (popup) destroyPopup();

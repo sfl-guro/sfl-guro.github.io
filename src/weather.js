@@ -1,3 +1,5 @@
+let guardianSelections = {};
+
 const DAY_MS = 24 * 60 * 60 * 1e3;
 
 export const WEATHER_FLAG_START = Date.UTC(2026, 11, 7);
@@ -270,7 +272,18 @@ export function activeWeatherEvent(g, now) {
   return weatherEvents(g).find(e => e.startAt <= at && at < e.endAt) || null;
 }
 
+let lureFlowerOverride = null;
+
+export function setLureFlowerOverride(name) {
+  lureFlowerOverride = name && LURE_FLOWER_TIERS[name] ? name : null;
+}
+
+export function getLureFlowerOverride() {
+  return lureFlowerOverride;
+}
+
 export function lureFlower(g) {
+  if (lureFlowerOverride) return lureFlowerOverride;
   const weather = asObj(field(g, "weather"));
   return weather && typeof weather.lureFlower === "string" ? weather.lureFlower : null;
 }
@@ -285,7 +298,7 @@ export function guardianOutAt(g, startAt) {
   if (!guardian) return undefined;
   const placed = placementsOf(g, guardian).some(p => !!p.coordinates && (typeof p.placedAt === "number" ? p.placedAt : 0) <= startAt);
   const wasPlaced = boostHistoryOf(g, guardian).some(w => w.from <= startAt && startAt < w.to);
-  return placed || wasPlaced ? guardian : undefined;
+  return placed || wasPlaced || !!guardianSelections[guardian] ? guardian : undefined;
 }
 
 export function coveredByGuardian(g, event) {
@@ -297,7 +310,10 @@ export function guardianPlacedPeriods(g, guardian) {
   return placementsOf(g, guardian).filter(p => !!p.coordinates).map(p => ({
     from: typeof p.placedAt === "number" ? p.placedAt : 0,
     to: Number.MAX_SAFE_INTEGER
-  })).concat(boostHistoryOf(g, guardian));
+  })).concat(boostHistoryOf(g, guardian)).concat(guardianSelections[guardian] ? [ {
+    from: 0,
+    to: Number.MAX_SAFE_INTEGER
+  } ] : []);
 }
 
 export function seasonGuardianAt(ts) {
@@ -572,8 +588,32 @@ export const TORNADO_DISABLED_SHARE = .3;
 
 export const TORNADO_BUILDINGS = [ "Fire Pit", "Kitchen", "Bakery", "Deli", "Smoothie Shack", "Hen House", "Barn", "Pigpen", "Compost Bin", "Turbo Composter", "Premium Composter", "Greenhouse", "Crop Machine", "Fish Market", "Crafting Box", "Aging Shed", "Cave" ];
 
-function placedNow(g, name) {
+let weatherItemOverrides = {};
+
+export function setWeatherItemOverrides(map) {
+  weatherItemOverrides = Object.assign({}, map || {});
+}
+
+export function getWeatherItemOverrides() {
+  return Object.assign({}, weatherItemOverrides);
+}
+
+export function weatherItemSyncedPlaced(g, name) {
   return placementsOf(g, name).some(p => !!p.coordinates);
+}
+
+export function setGuardianSelections(map) {
+  guardianSelections = Object.assign({}, map || {});
+}
+
+function placedNow(g, name) {
+  if (Object.prototype.hasOwnProperty.call(weatherItemOverrides, name)) return !!weatherItemOverrides[name];
+  if (guardianSelections[name]) return true;
+  return weatherItemSyncedPlaced(g, name);
+}
+
+export function weatherItemPlacedNow(g, name) {
+  return placedNow(g, name);
 }
 
 export function weatherPlanAverages(g) {
@@ -599,17 +639,24 @@ export function weatherPlanAverages(g) {
       fraction: 0,
       durSum: 0,
       valueSum: 0,
-      value: 0
+      value: 0,
+      lureSum: 0,
+      lureValue: 0
     });
     let value = 0;
     if (e.name === "sunshower") value = cloth && blessed ? SUN_SHOWER_SPEED.both : cloth || blessed ? SUN_SHOWER_SPEED.boosted : SUN_SHOWER_SPEED.base;
     else if (e.name === "heavyRains") value = insulation ? blessed ? HEAVY_RAINS_CROP_YIELD.itemBlessed : HEAVY_RAINS_CROP_YIELD.item : blessed ? HEAVY_RAINS_CROP_YIELD.eventBlessed : HEAVY_RAINS_CROP_YIELD.event;
     else if (e.name === "bountifulHarvest" || e.name === "fishFrenzy") value = WINDFALL_BONUS[e.name] * (blessed ? 2 : 1);
-    else if (e.name === "beeMigration") value = (blessed ? BEE_MIGRATION_HONEY.eventBlessed : BEE_MIGRATION_HONEY.event) + (lure ? lureHoneyBonus(lureTier(g), blessed) : 0);
+    else if (e.name === "beeMigration") {
+      const lureAdd = lure ? lureHoneyBonus(lureTier(g), blessed) : 0;
+      value = (blessed ? BEE_MIGRATION_HONEY.eventBlessed : BEE_MIGRATION_HONEY.event) + lureAdd;
+      entry.lureSum += lureAdd * dur;
+    }
     if (!covered) entry.fraction += dur / span;
     entry.durSum += dur;
     entry.valueSum += value * dur;
     entry.value = entry.valueSum / entry.durSum;
+    entry.lureValue = entry.lureSum / entry.durSum;
   });
   return out;
 }

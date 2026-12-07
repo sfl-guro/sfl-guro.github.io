@@ -318,6 +318,7 @@ function resultsHtml() {
       <button type="button" class="rc-tool guro-frame" data-rc-open="skills">Skills</button>
       <button type="button" class="rc-tool guro-frame" data-rc-open="boost">Boost</button>
       <button type="button" class="rc-tool guro-frame" data-rc-open="nodes">Nodes</button>
+      <button type="button" class="rc-tool guro-frame" data-rc-open="weather">Weather</button>
     </div>
     ${modeNoteHtml(rows)}
     <div id="rcResults">${tilesHtml(rows)}${valuesHtml(rows)}</div>
