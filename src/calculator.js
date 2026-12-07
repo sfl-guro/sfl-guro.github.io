@@ -12451,6 +12451,27 @@ function weatherGuardianDoubles(b, ctx) {
   return simWeatherEligibleSeasons(b, ctx.name, ctx.kind).some(s => isBoostActive(SEASON_GUARDIAN_IDS[s]));
 }
 
+export function getGuardianCropNotes(activeBoosts) {
+  if (!weatherModeNow || !weatherAvgNow) return [];
+  const selected = Object.keys(SEASON_GUARDIAN_IDS).filter(season => isBoostActive(SEASON_GUARDIAN_IDS[season])).map(season => season + " Guardian");
+  if (!selected.length) return [];
+  const out = [];
+  [ [ "heavyRains", "Heavy Rains", "yield" ], [ "bountifulHarvest", "Bountiful Harvest", "yield" ], [ "sunshower", "Sunshower", "time" ] ].forEach(([key, label, kind]) => {
+    if (!(activeBoosts || []).some(b => b.limitedBoostName === label)) return;
+    const e = weatherAvgNow[key];
+    if (!e) return;
+    out.push({
+      event: label,
+      kind: kind,
+      share: e.blessedShare || 0,
+      guardians: e.guardians || [],
+      seasons: e.seasons || [],
+      selected: selected
+    });
+  });
+  return out;
+}
+
 export function getActiveSeasonGuardianName() {
   const id = SEASON_GUARDIAN_IDS[seasonOverride || currentSeason];
   return id && isBoostActive(id) ? id : null;
@@ -13639,6 +13660,15 @@ export function clearWeatherItemOverrides() {
   saveWeatherItemOverrides();
 }
 
+function weatherTodayEventBoostIds(g) {
+  if (!g || !weatherOn(g, Date.now())) return null;
+  const ev = activeWeatherEvent(g, Date.now());
+  if (!ev) return [];
+  const entry = WEATHER_STATE_ENTRIES.find(x => x.key === ev.name);
+  const boost = entry ? BOOSTS.find(b => b.limitedBoostName === entry.name) : null;
+  return boost ? [ boost.id ] : [];
+}
+
 export function isWeatherEventBoost(b) {
   return !!(b && b.limitedBoostName && WEATHER_STATE_ENTRIES.some(x => x.name === b.limitedBoostName));
 }
@@ -13709,7 +13739,8 @@ export function toggleWeatherEvent(id) {
     locked: true,
     seasons: boost.seasons || []
   };
-  const next = selectedBoosts.includes(id) ? selectedBoosts.filter(x => x !== id) : selectedBoosts.concat([ id ]);
+  const others = selectedBoosts.filter(x => x !== id && !isWeatherEventBoost(BOOSTS.find(b => b.id === x)));
+  const next = selectedBoosts.includes(id) ? selectedBoosts.filter(x => x !== id) : others.concat([ id ]);
   selectedBoosts = next;
   boostDraftSelectedBoosts = next.slice();
   saveBoostState();
@@ -13718,6 +13749,28 @@ export function toggleWeatherEvent(id) {
     ok: true,
     on: next.includes(id)
   };
+}
+
+export function resetWeatherToSync() {
+  if (!weatherGNow) return false;
+  const hadOverrides = Object.keys(getWeatherItemOverrides()).length > 0;
+  if (hadOverrides) {
+    setWeatherItemOverrides({});
+    saveWeatherItemOverrides();
+  }
+  farmSyncRefreshLimitedBoostActiveState(weatherGNow);
+  const eventBoosts = BOOSTS.filter(b => isWeatherEventBoost(b));
+  const syncedIds = weatherTodayEventBoostIds(weatherGNow) || eventBoosts.filter(b => getLimitedBoostRemainingSec(b.limitedBoostName) > 0).map(b => b.id);
+  const eventIds = new Set(eventBoosts.map(b => b.id));
+  const kept = selectedBoosts.filter(id => !eventIds.has(id));
+  const next = kept.concat(syncedIds);
+  const changed = hadOverrides || next.length !== selectedBoosts.length || next.some(id => !selectedBoosts.includes(id));
+  if (!changed) return false;
+  selectedBoosts = next;
+  boostDraftSelectedBoosts = next.slice();
+  saveBoostState();
+  refreshAfterSkillChange();
+  return true;
 }
 
 export function toggleWeatherItem(name) {
@@ -16647,15 +16700,20 @@ function farmSyncHasCookingBuildingOil(g) {
 
 export function applyFarmBoostsOnly(json) {
   const g = farmSyncExtractGameState(json);
+  if (Object.keys(getWeatherItemOverrides()).length) clearWeatherItemOverrides();
   farmSyncRefreshLimitedBoostActiveState(g);
   const placedNames = farmSyncCollectEquippedAndPlacedNames(g);
   const normPlaced = new Set(Array.from(placedNames, n => n.trim().toLowerCase()));
   const freshBoostIds = [];
+  const todayWeatherIds = weatherTodayEventBoostIds(g);
   BOOSTS.forEach(b => {
     if (b.source === "skill") return;
     if (b.limitedBoostName) {
-      const rawWeather = weatherAvgRaw(b.limitedBoostName);
-      if ((rawWeather ? (rawWeather.durSum > 0 ? 1 : 0) : getLimitedBoostRemainingSec(b.limitedBoostName)) > 0 && !freshBoostIds.includes(b.id)) freshBoostIds.push(b.id);
+      if (todayWeatherIds && isWeatherEventBoost(b)) {
+        if (todayWeatherIds.includes(b.id) && !freshBoostIds.includes(b.id)) freshBoostIds.push(b.id);
+        return;
+      }
+      if (getLimitedBoostRemainingSec(b.limitedBoostName) > 0 && !freshBoostIds.includes(b.id)) freshBoostIds.push(b.id);
       return;
     }
     const bareName = (b.name || "").replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase();
