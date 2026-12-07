@@ -13095,6 +13095,38 @@ export let weatherFrenzyNow = null;
 
 export let weatherAvgNow = null;
 
+let weatherLiveOnly = false;
+
+function clearBoostedStatsMemos() {
+  __boostedCropStatsMemo.clear();
+  __boostedFruitStatsMemo.clear();
+  __boostedGreenhouseStatsMemo.clear();
+  __boostedResourceStatsMemo.clear();
+  __boostedLavaPitStatsMemo.clear();
+}
+
+export function weatherLiveBegin() {
+  const snap = {
+    sel: selectedBoosts.slice(),
+    avg: weatherAvgNow,
+    live: weatherLiveOnly
+  };
+  weatherLiveOnly = true;
+  weatherAvgNow = null;
+  clearBoostedStatsMemos();
+  return snap;
+}
+
+export function weatherLiveEnd(snap) {
+  weatherLiveOnly = snap.live;
+  weatherAvgNow = snap.avg;
+  selectedBoosts = snap.sel;
+  try {
+    localStorage.setItem("hl_selected_boosts", JSON.stringify(selectedBoosts));
+  } catch (e) {}
+  clearBoostedStatsMemos();
+}
+
 export let weatherBountifulNow = .4;
 
 export let weatherClothNow = false;
@@ -13366,9 +13398,10 @@ function farmSyncRefreshLimitedBoostActiveState(g) {
     });
     const frenzy = windfallBonus(g, "fishFrenzy", events, now);
     weatherFrenzyNow = frenzy.amount > 0 ? frenzy : null;
-    weatherAvgNow = weatherPlanAverages(g);
+    const planAvgs = weatherPlanAverages(g);
+    weatherAvgNow = weatherLiveOnly ? null : planAvgs;
     const placedItem = n => (g && g.collectibles ? (g.collectibles[n] || []) : []).some(p => p && p.coordinates);
-    const rawValue = (key, fb) => weatherAvgNow && weatherAvgNow[key] && weatherAvgNow[key].durSum > 0 ? weatherAvgNow[key].value : fb;
+    const rawValue = (key, fb) => planAvgs && planAvgs[key] && planAvgs[key].durSum > 0 ? planAvgs[key].value : fb;
     weatherClothNow = placedItem("Shade Cloth");
     weatherSunSpeedNow = rawValue("sunshower", weatherClothNow ? 1.6 : 1.3);
     weatherRainsNow = rawValue("heavyRains", placedItem("Merino Wool Insulation") ? .2 : -.2);

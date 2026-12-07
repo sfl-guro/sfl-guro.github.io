@@ -13,7 +13,7 @@ import {
   prices_exports,
   setAppDarkMode,
   ui_exports
-} from "./chunk.HG6Y7RHI.js";
+} from "./chunk.OJBD3W4M.js";
 import {
   KEY_ICON_DATA,
   NAV_ICON_DATA
@@ -43,13 +43,13 @@ var PAGES = [{
   path: "/digging",
   label: "Desert Digging",
   root: "pageDigging",
-  load: () => import("./digging.IMRMXMR6.js")
+  load: () => import("./digging.LY42VBOL.js")
 }, {
   id: "cavesolver",
   path: "/cave-solver",
   label: "Cave Digging",
   root: "pageCaveSolver",
-  load: () => import("./cavesolver.BO4K4VAX.js")
+  load: () => import("./cavesolver.EDWP53JL.js")
 }, {
   id: "potionroom",
   path: "/potionroom",
@@ -73,7 +73,7 @@ var PAGES = [{
   path: "/settings",
   label: "Settings",
   root: "pageSettings",
-  load: () => import("./settings.UU225DYT.js")
+  load: () => import("./settings.ICGBX4ET.js")
 }, {
   id: "nodes",
   path: "/nodes",
@@ -127,13 +127,13 @@ var PAGES = [{
   path: "/auctionresult",
   label: "Auction Result",
   root: "auctionResultPanel",
-  load: () => import("./auctionresult.KMPTIVPE.js")
+  load: () => import("./auctionresult.VNIB3G4K.js")
 }, {
   id: "megastore",
   path: "/megastore",
   label: "Stella Megastore",
   root: "megastorePanel",
-  load: () => import("./megastore.TOEHRESP.js")
+  load: () => import("./megastore.X46N7YXL.js")
 }, {
   id: "leaderboard",
   path: "/leaderboard",
@@ -187,13 +187,13 @@ var PAGES = [{
   path: "/experience-calculator",
   label: "Experience Calculator",
   root: "cookingPanel",
-  load: () => import("./experiencecalc.PQBFIVLD.js")
+  load: () => import("./experiencecalc.7EBSHRYD.js")
 }, {
   id: "beginnerguide",
   path: "/beginner-guide",
   label: "Beginner Guide",
   root: "beginnerPanel",
-  load: () => import("./beginnerguide.TRE5S6BL.js")
+  load: () => import("./beginnerguide.AAG225PW.js")
 }, {
   id: "fishing",
   path: "/fishing",
@@ -211,7 +211,7 @@ var PAGES = [{
   path: "/resource-calculators",
   label: "Resource Calculators",
   root: "pageResourceCalc",
-  load: () => import("./resourcecalc.UN2QC62S.js")
+  load: () => import("./resourcecalc.7DOFPAVO.js")
 }, {
   id: "sflbubbles",
   path: "/sflbubbleschart",
@@ -229,13 +229,13 @@ var PAGES = [{
   path: "/userguide",
   label: "User Guide",
   root: "pageUserGuide",
-  load: () => import("./userguide.OHE6VE5Y.js")
+  load: () => import("./userguide.U4QFUTTI.js")
 }, {
   id: "profile",
   path: "/profile",
   label: "Profile",
   root: "pageProfile",
-  load: () => import("./profile.GZ5FOUUK.js")
+  load: () => import("./profile.2MF4YUYU.js")
 }];
 var DEFAULT_PAGE_ID = "growing";
 function pageById(id) {

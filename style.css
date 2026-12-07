@@ -16716,3 +16716,5 @@ html body .pf-switch .pf-sw-btn{ flex:1 1 auto; min-width:0; padding:8px 4px; wh
 @media (min-width:700px){
   html body .pf-switch .pf-sw-btn{ flex:0 0 auto; padding:8px 14px; font-size:calc(9px * var(--fs-desk,1)); }
 }
+
+html body .hive-stall-ico img, html body .hive-stall-ico svg{ width:22px; height:22px; image-rendering:pixelated; }

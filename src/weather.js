@@ -208,7 +208,7 @@ function collectibleBags(g) {
   return bags;
 }
 
-function placementsOf(g, name) {
+export function placementsOf(g, name) {
   const out = [];
   collectibleBags(g).forEach(bag => {
     const arr = bag[name];

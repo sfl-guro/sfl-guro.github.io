@@ -2693,6 +2693,35 @@ function hiveCountdownText(sec) {
   return foldClock(sec);
 }
 
+const HIVE_PILL_NOTES = {
+  stall: "Stalls: the flower attached to this hive finishes growing before the hive is full. A hive only makes honey while its flower is attached and growing, so production stops at the time shown until you attach another flower.",
+  none: "No flower: nothing is attached to this hive, so it is not making honey. Attach a flower to start it."
+};
+
+document.addEventListener("click", e => {
+  const pill = e.target && e.target.closest ? e.target.closest(".hive-time-pill[data-hive-note]") : null;
+  if (!pill) return;
+  const hiveRow = pill.closest(".hive-row");
+  if (!hiveRow) return;
+  const row = hiveRow;
+  const next = row.nextElementSibling;
+  if (next && next.classList.contains("hive-pill-note")) {
+    next.remove();
+    return;
+  }
+  const note = document.createElement("div");
+  note.className = "hive-pill-note";
+  note.style.cssText = "font-size:12px;line-height:1.4;padding:6px 8px;margin:2px 0 6px;border:2px solid currentColor;opacity:.9;";
+  note.textContent = HIVE_PILL_NOTES[pill.getAttribute("data-hive-note")] || "";
+  row.insertAdjacentElement("afterend", note);
+});
+
+export function renderHiveStallFoldHtml(honeyHiveDetails) {
+  if (!honeyHiveDetails || !honeyHiveDetails.length) return "";
+  const beehiveIcon = getIcon("Beehive");
+  return honeyHiveDetails.filter(h => h.stallAtMs != null && h.remainingSec == null && !(h.ready || h.fillPct >= 100)).map(h => `<div class="hive-stall-row" style="display:flex;align-items:center;gap:6px;margin:4px 0 0;font-size:12px;font-weight:700;"><span class="hive-stall-ico" style="display:inline-flex;flex:0 0 auto;">${beehiveIcon}</span><span>${escapeHtml(h.label || "Beehive")} will stop producing at ${escapeHtml(hiveClockText(h.stallAtMs))}</span></div>`).join("");
+}
+
 export function renderBeehiveListHtml(honeyHiveDetails) {
   if (!honeyHiveDetails || !honeyHiveDetails.length) return "";
   const beehiveIcon = getIcon("Beehive");
@@ -2706,9 +2735,9 @@ export function renderBeehiveListHtml(honeyHiveDetails) {
       const idleTitle = h.idleSec > 60 ? ` title="Includes ${escapeHtml(hiveCountdownText(h.idleSec))} with no flower attached. The game queues this hive's next flower after another hive frees it up, so it can take longer than 24h."` : "";
       timeHtml = `<span class="hive-time-pill guro-frame farm-countdown"${idleTitle} data-base="${h.remainingSec}">${hiveCountdownText(h.remainingSec)}</span>${h.readyAtMs != null ? `<span class="hive-time-clock">${hiveClockText(h.readyAtMs)}</span>` : ""}`;
     } else if (h.stallAtMs != null) {
-      timeHtml = `<span class="hive-time-pill guro-frame is-idle" title="The attached flower runs out before this hive is full. It needs another flower.">Stalls</span><span class="hive-time-clock">${hiveClockText(h.stallAtMs)}</span>`;
+      timeHtml = `<span class="hive-time-pill guro-frame is-idle" data-hive-note="stall" style="cursor:pointer;" title="The attached flower runs out before this hive is full. It needs another flower.">Stalls</span><span class="hive-time-clock">${hiveClockText(h.stallAtMs)}</span>`;
     } else {
-      timeHtml = `<span class="hive-time-pill guro-frame is-idle">No flower</span>`;
+      timeHtml = `<span class="hive-time-pill guro-frame is-idle" data-hive-note="none" style="cursor:pointer;">No flower</span>`;
     }
     return `<div class="hive-row"><div class="hive-main"><span class="hive-jar">${beehiveIcon}</span><div class="hive-info"><div class="hive-line"><span class="hive-qty">+${(Math.floor(h.currentQty * 100) / 100).toFixed(2)}</span>${honeyIcon}<span class="hive-pct">${(Math.floor(h.fillPct * 100 + 1e-7) / 100).toFixed(2)}%</span></div>${swarmHtml}</div></div><div class="hive-time">${timeHtml}</div></div>`;
   }).join("");

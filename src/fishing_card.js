@@ -342,18 +342,20 @@ function appliedBoostHtml(row) {
   row.limitParts.forEach(p => rows.push(boostRow(p.name, `+${fishDigFmt(p.add)} daily reels`)));
   let frenzyFlat = 0;
   row.skillBoosts.forEach(b => {
-    if (row.frenzy && b.name === "Frenzied Fish" && day.casts > 0) {
+    if (row.frenzy && b.name === "Frenzied Fish" && (day.casts > 0 || row.frenzyChance != null)) {
       const rankIdx = Math.min(b.level, 3) - 1;
       const flat = row.frenzyChance != null ? FRENZIED_FISH_WEATHER_RANKS.flat[rankIdx] : FRENZIED_FISH_FLAT[rankIdx];
       const crit = row.frenzyChance != null ? FRENZIED_FISH_WEATHER_RANKS.crit[rankIdx] : 0;
       const qty = flat * row.fishReels;
       frenzyFlat += qty;
-      if (qty > 0) rows.push(boostRow(b.name, `+${fishDigFmt(qty)} fish`)); else rows.push(boostRow(b.name, b.text));
+      if (qty > 0) rows.push(boostRow(b.name, `+${fishDigFmt(qty)} fish`));
+      else if (row.frenzyChance != null) rows.push(boostRow(b.name, flat > 0 ? `+${fishDigFmt(flat)} fish per reel during Fish Frenzy` : `${crit}% chance +1 fish during Fish Frenzy`));
+      else rows.push(boostRow(b.name, b.text));
     } else {
       rows.push(boostRow(b.name, b.text));
     }
   });
-  if (row.frenzy && day.casts > 0) {
+  if (row.frenzy && (day.casts > 0 || row.frenzyChance != null)) {
     if (row.frenzyChance != null) {
       rows.push(boostRow(row.frenzyGuardian || "Fish Frenzy", `${row.frenzyChance}% chance +1 fish`, "Fish Frenzy"));
     } else {
@@ -405,7 +407,9 @@ function totalsHtml(row) {
 }
 
 export function farmPanelRenderFishingCard(row, expanded) {
-  const badgeHtml = row.isReady ? `<span class="harvest-badge is-ready">🟢 ${fishDigFmt(row.reelsLeft)} reels left</span>` : `<span class="harvest-badge is-growing">⏳ No reels left</span>`;
+  const frenzyIcon = row.frenzyChance != null ? getBoostIcon("Fish Frenzy") : "";
+  const frenzyBadgeHtml = row.frenzyChance != null ? `<span class="harvest-badge" style="background:rgba(255,196,0,0.18);color:#8a6300;">${frenzyIcon || "🐟"} Fish Frenzy active</span>` : "";
+  const badgeHtml = (row.isReady ? `<span class="harvest-badge is-ready">🟢 ${fishDigFmt(row.reelsLeft)} reels left</span>` : `<span class="harvest-badge is-growing">⏳ No reels left</span>`) + frenzyBadgeHtml;
   const fishHtml = row.fishRows.length ? row.fishRows.map(fishRowHtml).join("") : `<div class="fh-empty">No fish caught yet.</div>`;
   const treasureHtml = row.treasureRows.length ? row.treasureRows.map(treasureRowHtml).join("") : `<div class="fh-empty">No treasures caught yet.</div>`;
   const noteHtml = row.tracked ? "" : `<div class="fh-empty">Catches are counted from your first sync. Sync again after fishing to see them here.</div>`;
