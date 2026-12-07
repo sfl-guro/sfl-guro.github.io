@@ -16867,7 +16867,7 @@ document.addEventListener("click", (e) => {
 function renderHiveStallFoldHtml(honeyHiveDetails) {
   if (!honeyHiveDetails || !honeyHiveDetails.length) return "";
   const beehiveIcon = getIcon("Beehive");
-  return honeyHiveDetails.filter((h) => h.stallAtMs != null && h.remainingSec == null && !(h.ready || h.fillPct >= 100)).map((h) => `<div class="hive-stall-row" style="display:flex;align-items:center;gap:6px;margin:4px 0 0;font-size:12px;font-weight:700;"><span class="hive-stall-ico" style="display:inline-flex;flex:0 0 auto;">${beehiveIcon}</span><span>${escapeHtml(h.label || "Beehive")} will stop producing at ${escapeHtml(hiveClockText(h.stallAtMs))}</span></div>`).join("");
+  return honeyHiveDetails.filter((h) => h.stallAtMs != null && h.remainingSec == null && !(h.ready || h.fillPct >= 100)).map((h) => `<div class="hive-stall-row" style="display:flex;flex:0 0 100%;width:100%;box-sizing:border-box;min-width:0;align-items:center;gap:6px;margin:4px 0 0;font-size:calc(12px * var(--fs-desk,1));font-weight:700;"><span class="hive-stall-ico" style="display:inline-flex;flex:0 0 auto;">${beehiveIcon}</span><span>${escapeHtml(h.label || "Beehive")} will stop producing at ${escapeHtml(hiveClockText(h.stallAtMs))}</span></div>`).join("");
 }
 function renderBeehiveListHtml(honeyHiveDetails) {
   if (!honeyHiveDetails || !honeyHiveDetails.length) return "";
