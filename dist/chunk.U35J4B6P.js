@@ -145,6 +145,7 @@ __export(calculator_exports, {
   LAVA_PIT_RECIPES: () => LAVA_PIT_RECIPES,
   LIMITED_TIME_BOOSTS: () => LIMITED_TIME_BOOSTS,
   LOVE_CHARM_ICON_SRC: () => LOVE_CHARM_ICON_SRC,
+  LURE_HONEY: () => LURE_HONEY,
   MANUAL_CYCLE_REFRESH_FNS: () => MANUAL_CYCLE_REFRESH_FNS,
   MARK_ICON_SRC: () => MARK_ICON_SRC,
   MUTANT_FALLBACK_ICON: () => MUTANT_FALLBACK_ICON,
@@ -383,6 +384,7 @@ __export(calculator_exports, {
   choresWeekly: () => choresWeekly,
   clampAnimalStartLevel: () => clampAnimalStartLevel,
   clearFlowerAutoPickMemo: () => clearFlowerAutoPickMemo,
+  clearWeatherItemOverrides: () => clearWeatherItemOverrides,
   closePotionLogs: () => closePotionLogs,
   cmCalcMode: () => cmCalcMode,
   cmClampQty: () => cmClampQty,
@@ -673,6 +675,9 @@ __export(calculator_exports, {
   getInstantRegrowSources: () => getInstantRegrowSources,
   getKaleMixKaleQty: () => getKaleMixKaleQty,
   getLimitedBoostRemainingSec: () => getLimitedBoostRemainingSec,
+  getLureFlowerChoices: () => getLureFlowerChoices,
+  getLureFlowerName: () => getLureFlowerName,
+  getLureInfo: () => getLureInfo,
   getManualCycleOverride: () => getManualCycleOverride,
   getManualCycleRawValue: () => getManualCycleRawValue,
   getMaterialMode: () => getMaterialMode,
@@ -703,6 +708,8 @@ __export(calculator_exports, {
   getSpiceLickDurationHarvests: () => getSpiceLickDurationHarvests,
   getTruffleSeasoningSleeps: () => getTruffleSeasoningSleeps,
   getVarietyIngredient: () => getVarietyIngredient,
+  getWeatherEventRows: () => getWeatherEventRows,
+  getWeatherItemRows: () => getWeatherItemRows,
   globalPlotCount: () => globalPlotCount,
   globalPlotCountTouched: () => globalPlotCountTouched,
   greenhouseBuds: () => greenhouseBuds,
@@ -720,6 +727,7 @@ __export(calculator_exports, {
   hasLimitedBoostSyncData: () => hasLimitedBoostSyncData,
   hasManualMaterialMode: () => hasManualMaterialMode,
   hasPlotsNodesData: () => hasPlotsNodesData,
+  hasWeatherSyncData: () => hasWeatherSyncData,
   hiveCount: () => hiveCount,
   ingredientKindLabel: () => ingredientKindLabel,
   isAppDarkModeOn: () => isAppDarkModeOn,
@@ -736,6 +744,7 @@ __export(calculator_exports, {
   isFlowerVarietySeasonLocked: () => isFlowerVarietySeasonLocked,
   isFruitInSeason: () => isFruitInSeason,
   isFullMoonToday: () => isFullMoonToday,
+  isLureOn: () => isLureOn,
   isOmnifeedEnabled: () => isOmnifeedEnabled,
   isOvernightGroundCrop: () => isOvernightGroundCrop,
   isPetFoodChecked: () => isPetFoodChecked,
@@ -748,6 +757,7 @@ __export(calculator_exports, {
   isSkillDraftDirty: () => isSkillDraftDirty,
   isSkillDraftTierUnlocked: () => isSkillDraftTierUnlocked,
   isTieredResource: () => isTieredResource,
+  isWeatherEventBoost: () => isWeatherEventBoost,
   limitedTimeBoostRefreshTimer: () => limitedTimeBoostRefreshTimer,
   manualCycleOverrides: () => manualCycleOverrides,
   megastoreTickets: () => megastoreTickets,
@@ -905,6 +915,7 @@ __export(calculator_exports, {
   setGemPackRatio: () => setGemPackRatio,
   setGreenhouseCount: () => setGreenhouseCount,
   setHiveCount: () => setHiveCount,
+  setLureFlowerName: () => setLureFlowerName,
   setManualCycleOverride: () => setManualCycleOverride,
   setMaterialMode: () => setMaterialMode,
   setMedicineIngredientMode: () => setMedicineIngredientMode,
@@ -947,6 +958,8 @@ __export(calculator_exports, {
   ticketBoosts: () => ticketBoosts,
   tierUnlockHintText: () => tierUnlockHintText,
   toast: () => toast,
+  toggleWeatherEvent: () => toggleWeatherEvent,
+  toggleWeatherItem: () => toggleWeatherItem,
   toolRecipes: () => toolRecipes,
   tradeActive: () => tradeActive,
   tradeActiveTab: () => tradeActiveTab,
@@ -977,6 +990,7 @@ __export(calculator_exports, {
   varietyIngredientOptions: () => varietyIngredientOptions,
   vegMaterialMode: () => vegMaterialMode,
   weatherAvgNow: () => weatherAvgNow,
+  weatherBeeForcedValue: () => weatherBeeForcedValue,
   weatherBoostAppliesToItem: () => weatherBoostAppliesToItem,
   weatherBountifulNow: () => weatherBountifulNow,
   weatherBuildingFactor: () => weatherBuildingFactor,
@@ -2133,6 +2147,7 @@ __export(inprogress_exports, {
 });
 
 // src/weather.js
+var guardianSelections = {};
 var DAY_MS = 24 * 60 * 60 * 1e3;
 var WEATHER_FLAG_START = Date.UTC(2026, 11, 7);
 var WEATHER_LOOKAHEAD_MS = 7 * DAY_MS;
@@ -2346,7 +2361,12 @@ function weatherEvents(g) {
 function liveWeatherEvents(g) {
   return weatherEvents(g).filter((e) => weatherOn(g, e.startAt));
 }
+var lureFlowerOverride = null;
+function setLureFlowerOverride(name) {
+  lureFlowerOverride = name && LURE_FLOWER_TIERS[name] ? name : null;
+}
 function lureFlower(g) {
+  if (lureFlowerOverride) return lureFlowerOverride;
   const weather = asObj(field(g, "weather"));
   return weather && typeof weather.lureFlower === "string" ? weather.lureFlower : null;
 }
@@ -2359,7 +2379,7 @@ function guardianOutAt(g, startAt) {
   if (!guardian) return void 0;
   const placed = placementsOf(g, guardian).some((p) => !!p.coordinates && (typeof p.placedAt === "number" ? p.placedAt : 0) <= startAt);
   const wasPlaced = boostHistoryOf(g, guardian).some((w) => w.from <= startAt && startAt < w.to);
-  return placed || wasPlaced ? guardian : void 0;
+  return placed || wasPlaced || !!guardianSelections[guardian] ? guardian : void 0;
 }
 function coveredByGuardian(g, event) {
   const meta = WEATHER_EVENTS[event.name];
@@ -2369,7 +2389,10 @@ function guardianPlacedPeriods(g, guardian) {
   return placementsOf(g, guardian).filter((p) => !!p.coordinates).map((p) => ({
     from: typeof p.placedAt === "number" ? p.placedAt : 0,
     to: Number.MAX_SAFE_INTEGER
-  })).concat(boostHistoryOf(g, guardian));
+  })).concat(boostHistoryOf(g, guardian)).concat(guardianSelections[guardian] ? [{
+    from: 0,
+    to: Number.MAX_SAFE_INTEGER
+  }] : []);
 }
 function seasonGuardianAt(ts) {
   return GUARDIAN_BY_SEASON[seasonAt(ts)];
@@ -2512,6 +2535,26 @@ function floodWindows(g) {
 function lureHoneyBonus(tier, blessed) {
   return Math.round(LURE_HONEY[tier] * (blessed ? LURE_GUARDIAN_MULTIPLIER : 1) * 1e6) / 1e6;
 }
+function weatherHoneyBonus(g, events, at) {
+  if (!weatherOn(g, at)) return {
+    amount: 0,
+    boostsUsed: []
+  };
+  const event = events.find((e) => e.name === "beeMigration" && e.startAt <= at && at < e.endAt);
+  if (!event || !weatherOn(g, event.startAt)) return {
+    amount: 0,
+    boostsUsed: []
+  };
+  const guardian = seasonGuardianAt(event.startAt);
+  const blessed = !!guardian && covers(guardianPlacedPeriods(g, guardian), at);
+  const lure = covers(itemCoverWindows(g, "Wildflower Lure", events), at);
+  let amount = blessed ? BEE_MIGRATION_HONEY.eventBlessed : BEE_MIGRATION_HONEY.event;
+  if (lure) amount += lureHoneyBonus(lureTier(g), blessed);
+  return {
+    amount: Math.round(amount * 1e6) / 1e6,
+    boostsUsed: [...blessed && guardian ? [guardian] : [], ...lure ? ["Wildflower Lure"] : []]
+  };
+}
 function greatFreezeLock(g, now) {
   if (!weatherOn(g, now)) return void 0;
   const weather = asObj(field(g, "weather"));
@@ -2554,8 +2597,26 @@ function fishFrenzyAt(g, now) {
 var GREAT_FREEZE_PLOT_SHARE = 0.3;
 var TORNADO_DISABLED_SHARE = 0.3;
 var TORNADO_BUILDINGS = ["Fire Pit", "Kitchen", "Bakery", "Deli", "Smoothie Shack", "Hen House", "Barn", "Pigpen", "Compost Bin", "Turbo Composter", "Premium Composter", "Greenhouse", "Crop Machine", "Fish Market", "Crafting Box", "Aging Shed", "Cave"];
-function placedNow(g, name) {
+var weatherItemOverrides = {};
+function setWeatherItemOverrides(map) {
+  weatherItemOverrides = Object.assign({}, map || {});
+}
+function getWeatherItemOverrides() {
+  return Object.assign({}, weatherItemOverrides);
+}
+function weatherItemSyncedPlaced(g, name) {
   return placementsOf(g, name).some((p) => !!p.coordinates);
+}
+function setGuardianSelections(map) {
+  guardianSelections = Object.assign({}, map || {});
+}
+function placedNow(g, name) {
+  if (Object.prototype.hasOwnProperty.call(weatherItemOverrides, name)) return !!weatherItemOverrides[name];
+  if (guardianSelections[name]) return true;
+  return weatherItemSyncedPlaced(g, name);
+}
+function weatherItemPlacedNow(g, name) {
+  return placedNow(g, name);
 }
 function weatherPlanAverages(g) {
   const events = weatherEvents(g);
@@ -2580,17 +2641,24 @@ function weatherPlanAverages(g) {
       fraction: 0,
       durSum: 0,
       valueSum: 0,
-      value: 0
+      value: 0,
+      lureSum: 0,
+      lureValue: 0
     });
     let value = 0;
     if (e.name === "sunshower") value = cloth && blessed ? SUN_SHOWER_SPEED.both : cloth || blessed ? SUN_SHOWER_SPEED.boosted : SUN_SHOWER_SPEED.base;
     else if (e.name === "heavyRains") value = insulation ? blessed ? HEAVY_RAINS_CROP_YIELD.itemBlessed : HEAVY_RAINS_CROP_YIELD.item : blessed ? HEAVY_RAINS_CROP_YIELD.eventBlessed : HEAVY_RAINS_CROP_YIELD.event;
     else if (e.name === "bountifulHarvest" || e.name === "fishFrenzy") value = WINDFALL_BONUS[e.name] * (blessed ? 2 : 1);
-    else if (e.name === "beeMigration") value = (blessed ? BEE_MIGRATION_HONEY.eventBlessed : BEE_MIGRATION_HONEY.event) + (lure ? lureHoneyBonus(lureTier(g), blessed) : 0);
+    else if (e.name === "beeMigration") {
+      const lureAdd = lure ? lureHoneyBonus(lureTier(g), blessed) : 0;
+      value = (blessed ? BEE_MIGRATION_HONEY.eventBlessed : BEE_MIGRATION_HONEY.event) + lureAdd;
+      entry.lureSum += lureAdd * dur;
+    }
     if (!covered) entry.fraction += dur / span2;
     entry.durSum += dur;
     entry.valueSum += value * dur;
     entry.value = entry.valueSum / entry.durSum;
+    entry.lureValue = entry.lureSum / entry.durSum;
   });
   return out;
 }
@@ -14572,7 +14640,7 @@ function renderBoostPanel() {
     if (fishBudSectionEl0) fishBudSectionEl0.style.display = "none";
     return;
   }
-  const inCategory = BOOSTS.filter((b) => (b.category || "crops") === boostCategory && b.source !== "skill");
+  const inCategory = BOOSTS.filter((b) => (b.category || "crops") === boostCategory && b.source !== "skill" && !isWeatherEventBoost(b));
   let groups;
   if (boostCategory === "resources") {
     groups = [{
@@ -16847,22 +16915,25 @@ var HIVE_PILL_NOTES = {
   stall: "Stalls: the flower attached to this hive finishes growing before the hive is full. A hive only makes honey while its flower is attached and growing, so production stops at the time shown until you attach another flower.",
   none: "No flower: nothing is attached to this hive, so it is not making honey. Attach a flower to start it."
 };
+var openHiveNotes = /* @__PURE__ */ new Set();
+function hiveNoteHtml(kind) {
+  return `<div class="hive-pill-note" style="font-size:12px;line-height:1.4;padding:6px 8px;margin:2px 0 6px;border:2px solid currentColor;opacity:.9;">${escapeHtml(HIVE_PILL_NOTES[kind] || "")}</div>`;
+}
 document.addEventListener("click", (e) => {
   const pill = e.target && e.target.closest ? e.target.closest(".hive-time-pill[data-hive-note]") : null;
   if (!pill) return;
-  const hiveRow = pill.closest(".hive-row");
-  if (!hiveRow) return;
-  const row3 = hiveRow;
+  const row3 = pill.closest(".hive-row");
+  if (!row3) return;
+  const kind = pill.getAttribute("data-hive-note");
+  const key = `${row3.getAttribute("data-hive-key") || ""}|${kind}`;
   const next = row3.nextElementSibling;
   if (next && next.classList.contains("hive-pill-note")) {
     next.remove();
+    openHiveNotes.delete(key);
     return;
   }
-  const note = document.createElement("div");
-  note.className = "hive-pill-note";
-  note.style.cssText = "font-size:12px;line-height:1.4;padding:6px 8px;margin:2px 0 6px;border:2px solid currentColor;opacity:.9;";
-  note.textContent = HIVE_PILL_NOTES[pill.getAttribute("data-hive-note")] || "";
-  row3.insertAdjacentElement("afterend", note);
+  openHiveNotes.add(key);
+  row3.insertAdjacentHTML("afterend", hiveNoteHtml(kind));
 });
 function renderHiveStallFoldHtml(honeyHiveDetails) {
   if (!honeyHiveDetails || !honeyHiveDetails.length) return "";
@@ -16876,17 +16947,22 @@ function renderBeehiveListHtml(honeyHiveDetails) {
   const rows = honeyHiveDetails.map((h) => {
     const swarmHtml = h.willSwarm ? `<span class="hive-swarm guro-frame" title="Will trigger a Bee Swarm once full &amp; harvested"><img src="${BEE_SWARM_ICON}" alt=""><span>Swarm</span></span>` : "";
     let timeHtml;
+    let noteKind = "";
     if (h.ready || h.fillPct >= 100) {
       timeHtml = `<span class="hive-time-pill guro-frame is-ready">Full</span>`;
     } else if (h.remainingSec != null) {
       const idleTitle = h.idleSec > 60 ? ` title="Includes ${escapeHtml(hiveCountdownText(h.idleSec))} with no flower attached. The game queues this hive's next flower after another hive frees it up, so it can take longer than 24h."` : "";
       timeHtml = `<span class="hive-time-pill guro-frame farm-countdown"${idleTitle} data-base="${h.remainingSec}">${hiveCountdownText(h.remainingSec)}</span>${h.readyAtMs != null ? `<span class="hive-time-clock">${hiveClockText(h.readyAtMs)}</span>` : ""}`;
     } else if (h.stallAtMs != null) {
+      noteKind = "stall";
       timeHtml = `<span class="hive-time-pill guro-frame is-idle" data-hive-note="stall" style="cursor:pointer;" title="The attached flower runs out before this hive is full. It needs another flower.">Stalls</span><span class="hive-time-clock">${hiveClockText(h.stallAtMs)}</span>`;
     } else {
+      noteKind = "none";
       timeHtml = `<span class="hive-time-pill guro-frame is-idle" data-hive-note="none" style="cursor:pointer;">No flower</span>`;
     }
-    return `<div class="hive-row"><div class="hive-main"><span class="hive-jar">${beehiveIcon}</span><div class="hive-info"><div class="hive-line"><span class="hive-qty">+${(Math.floor(h.currentQty * 100) / 100).toFixed(2)}</span>${honeyIcon}<span class="hive-pct">${(Math.floor(h.fillPct * 100 + 1e-7) / 100).toFixed(2)}%</span></div>${swarmHtml}</div></div><div class="hive-time">${timeHtml}</div></div>`;
+    const hiveKey = escapeHtml(h.label || "");
+    const noteHtml = noteKind && openHiveNotes.has(`${h.label || ""}|${noteKind}`) ? hiveNoteHtml(noteKind) : "";
+    return `<div class="hive-row" data-hive-key="${hiveKey}"><div class="hive-main"><span class="hive-jar">${beehiveIcon}</span><div class="hive-info"><div class="hive-line"><span class="hive-qty">+${(Math.floor(h.currentQty * 100) / 100).toFixed(2)}</span>${honeyIcon}<span class="hive-pct">${(Math.floor(h.fillPct * 100 + 1e-7) / 100).toFixed(2)}%</span></div>${swarmHtml}</div></div><div class="hive-time">${timeHtml}</div></div>${noteHtml}`;
   }).join("");
   return `<div class="lib-section-title" style="margin-top:10px;">\u{1F41D} Bee Hives</div><div class="hive-list">${rows}</div>`;
 }
@@ -30724,6 +30800,28 @@ function flowerSeedSeasons(name) {
 function normalizeSeason(season) {
   return SEASON_ORDER.includes(season) ? season : previewSeason || SEASON_ORDER[0];
 }
+function seasonCardsHtml(season) {
+  return SEASON_ORDER.map((s) => {
+    const on = season === s;
+    return `<button type="button" class="rc-season guro-frame${on ? " is-on" : ""}" data-rc-season="${s}" aria-pressed="${on ? "true" : "false"}">${SEASON_EMOJI[s]}<span class="rc-season-name">${s}</span></button>`;
+  }).join("");
+}
+function loadSavedSeason(storeKey) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(storeKey) || "null");
+    if (raw && SEASON_ORDER.includes(raw.season)) return raw.season;
+  } catch (e) {
+  }
+  return normalizeSeason(previewSeason);
+}
+function saveSeason(storeKey, season) {
+  try {
+    localStorage.setItem(storeKey, JSON.stringify({
+      season
+    }));
+  } catch (e) {
+  }
+}
 function restockSeedsForSeason(season) {
   const s = normalizeSeason(season);
   const stocked = (bag) => Object.keys(bag).filter((n) => (bag[n] || 0) > 0);
@@ -35902,6 +36000,24 @@ function farmPanelComputeInProgressRaw(json, opts) {
       const seed = v && FLOWER_SEEDS[v.seed];
       return seed ? seed.timeSec * 1e3 : null;
     });
+    let honeyWeather = null;
+    try {
+      const bonus = weatherHoneyBonus(g, weatherEvents(g), honeyNow);
+      if (bonus.amount > 0) {
+        const guardian = bonus.boostsUsed.find((n) => n !== "Wildflower Lure") || null;
+        const lureOn = bonus.boostsUsed.includes("Wildflower Lure");
+        const base = guardian ? BEE_MIGRATION_HONEY.eventBlessed : BEE_MIGRATION_HONEY.event;
+        honeyWeather = {
+          total: bonus.amount,
+          base,
+          guardian,
+          lure: lureOn ? Math.round((bonus.amount - base) * 1e6) / 1e6 : 0,
+          tier: lureOn ? lureTier(g) : 0
+        };
+      }
+    } catch (e) {
+      honeyWeather = null;
+    }
     hiveEntries.forEach(([hiveId, hive], hiveIndex) => {
       const schedule = computeHiveSchedule(hive, honeyNow, flowerReadyAt);
       const produced = schedule.produced;
@@ -35917,6 +36033,7 @@ function farmPanelComputeInProgressRaw(json, opts) {
         hiveIndex,
         hiveId,
         willSwarm: hive.swarm === true,
+        honeyWeather,
         isActualYield: true,
         ready,
         remainingSec,
@@ -38275,6 +38392,7 @@ function farmPanelComputeInProgressOnce(json) {
     }
     let isHoneyCard = false;
     let honeyHiveDetails = null;
+    let honeyWeatherNow = null;
     let honeySwarmCount = 0;
     let honeyMaxPerFill = null;
     if (g.name === "Honey") {
@@ -38282,6 +38400,7 @@ function farmPanelComputeInProgressOnce(json) {
       const sortedHives = g.nodes.slice().sort((a, b) => (a.hiveIndex ?? 0) - (b.hiveIndex ?? 0));
       honeyMaxPerFill = sortedHives.length && typeof sortedHives[0].maxHoneyPerFill === "number" ? sortedHives[0].maxHoneyPerFill : null;
       honeySwarmCount = sortedHives.filter((n) => n.willSwarm === true).length;
+      honeyWeatherNow = sortedHives.length ? sortedHives[0].honeyWeather || null : null;
       honeyHiveDetails = sortedHives.map((n, i) => ({
         label: `Beehive ${i + 1}`,
         currentQty: typeof n.qty === "number" ? n.qty : 0,
@@ -38317,6 +38436,7 @@ function farmPanelComputeInProgressOnce(json) {
       seaBlessedChain: seaBlessedChainInfo,
       moneyTreeBonus,
       isHoneyCard,
+      honeyWeather: honeyWeatherNow,
       honeyHiveDetails,
       honeySwarmCount,
       honeyMaxPerFill,
@@ -39365,7 +39485,24 @@ function farmPanelRenderNodeYieldBoostList(row3, summary, produceIcon) {
     const savedNote = secondsSaved != null ? ` <span class="boost-total-value">-${farmPanelFormatSpiceDuration(secondsSaved)}</span>` : "";
     return `<div class="boost-applied-row is-time">${boostIcon}<b>${escapeHtml(b.name)}</b> <span class="boost-mult-note">(-${fmt(pct2)}% cycle time)</span>${savedNote}</div>`;
   });
-  const sections = [["YIELD", yieldHtmlParts], ["TIME REDUCTION", timeHtmlParts]].filter(([, parts]) => parts.length);
+  const speedHtmlParts = [];
+  const swarmHtmlParts = [];
+  const hiveBoosts = row3.isHoneyCard ? getActiveBoostsForHive() : [];
+  const hiveNum = (v) => (Math.round(v * 100) / 100).toString();
+  hiveBoosts.forEach((b) => {
+    const line = (cls, text) => `<div class="boost-applied-row ${cls}">${getBoostIconAnyFallback(b.name)}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">${text}</span></div>`;
+    if (b.honeyYieldAdd && !(summary || []).some((x) => x.name === b.name)) yieldHtmlParts.push(line("is-yield", `${b.honeyYieldAdd > 0 ? "+" : ""}${hiveNum(b.honeyYieldAdd)} honey`));
+    if (b.speedAdd && !seenTime.has(b.name)) speedHtmlParts.push(line("is-time", `${b.speedAdd > 0 ? "+" : ""}${hiveNum(b.speedAdd)} speed`));
+    if (b.swarmChanceAdd) swarmHtmlParts.push(line("is-yield", `+${hiveNum(b.swarmChanceAdd * 100)}% swarm chance`));
+    if (b.swarmChanceMult) swarmHtmlParts.push(line("is-yield", `\xD7${b.swarmChanceMult} swarm chance`));
+  });
+  const hw = row3.isHoneyCard ? row3.honeyWeather : null;
+  if (hw) {
+    const guardianNote = hw.guardian ? ` <span class="boost-mult-note">(blessed by ${getBoostIcon(hw.guardian)}${escapeHtml(hw.guardian)})</span>` : "";
+    speedHtmlParts.push(`<div class="boost-applied-row is-time">${getBoostIconAnyFallback("Bee Migration")}<b>Bee Migration</b>${guardianNote} <span class="boost-total-value">+${fmt(hw.base)} speed</span></div>`);
+    if (hw.lure > 0) speedHtmlParts.push(`<div class="boost-applied-row is-time">${getBoostIconAnyFallback("Wildflower Lure")}<b>Wildflower Lure</b> <span class="boost-mult-note">(Tier ${hw.tier}${hw.guardian ? ", \xD71.5 by the Guardian" : ""})</span> <span class="boost-total-value">+${fmt(hw.lure)} speed</span></div>`);
+  }
+  const sections = [["YIELD", yieldHtmlParts], ["TIME REDUCTION", timeHtmlParts], ["SPEED", speedHtmlParts], ["SWARM", swarmHtmlParts]].filter(([, parts]) => parts.length);
   if (!sections.length) return "";
   const sectionsHtml = sections.map(([label, parts]) => `<div class="lib-section-title" style="margin-top:10px;">${label}</div>${parts.join("")}`).join("");
   return `<div class="section-badge is-boost-label">\u26A1 Applied Boost</div>${sectionsHtml}`;
@@ -46693,7 +46830,7 @@ function computeFlowerChainTime(varietyName) {
 }
 function isFlowerVarietySeasonLocked(name) {
   const season = FLOWER_SEEDS[FLOWER_VARIETIES[name].seed].season;
-  return !!(season && season !== previewSeason);
+  return !!(season && season !== getActiveSeason());
 }
 function computeHiveStats(windowSec) {
   windowSec = windowSec || 86400;
@@ -46711,7 +46848,7 @@ function computeHiveStats(windowSec) {
   const swarmChance = Math.max(0, Math.min(1, BASE_SWARM_CHANCE * swarmChanceMult + swarmChanceAddTotal));
   const beeFraction = weatherPlanFraction("beeMigration");
   const floodFraction = weatherPlanFraction("flood");
-  if (beeFraction > 0 || floodFraction > 0) speed = speed + beeFraction * weatherPlanValue("beeMigration", 0.2) - 0.5 * floodFraction * speed;
+  if (beeFraction > 0 || floodFraction > 0) speed = (speed + beeFraction * weatherPlanValue("beeMigration", weatherBeeForcedValue())) * (1 - 0.5 * floodFraction);
   const timeToFullSec = 86400 / speed;
   const honeyPerHiveDay = honeyPerFill * speed;
   return {
@@ -46796,7 +46933,10 @@ function computeHiveEconomics(visited) {
   const bonusCropValuePerHiveDay = bonusCropYieldPerHiveDay * cropSellFlower;
   const bonusCropValueGrossPerHiveDay = bonusCropYieldPerHiveDay * cropSellFlowerGross;
   const bonusCropValuePerPlotPerHiveDay = cropPlots > 0 ? expectedSwarmsPerHiveDay * SWARM_BASE_BONUS * cropSellFlower : 0;
-  const profitPerHiveDay = revenuePerHiveDay + bonusCropValuePerHiveDay - costPerHiveDay;
+  const lure = getLureInfo(visited);
+  const lureCostDay = lure.costPerDay;
+  const lureCostPerHiveDay = hives > 0 ? lureCostDay / hives : 0;
+  const profitPerHiveDay = revenuePerHiveDay + bonusCropValuePerHiveDay - costPerHiveDay - lureCostPerHiveDay;
   const swarmTrialsPerDay = Math.max(0, Math.round(hives * hiveStats.speed));
   const p = hiveStats.swarmChance;
   const swarmDistribution = [];
@@ -46843,7 +46983,10 @@ function computeHiveEconomics(visited) {
     totalCostDay: costPerHiveDay * hives,
     totalRevenueDay: (revenuePerHiveDay + bonusCropValuePerHiveDay) * hives,
     totalRevenueGrossDay: (grossRevenuePerHiveDay + bonusCropValueGrossPerHiveDay) * hives,
-    totalProfitDay: profitPerHiveDay * hives
+    totalProfitDay: profitPerHiveDay * hives,
+    lure,
+    lureCostDay,
+    lureCostPerHiveDay
   };
 }
 function computeResourceFigures(name, visited) {
@@ -47537,6 +47680,23 @@ var CORE_CROP_BOOSTS = [{
   calendarKey: "heavyRains",
   protectionItem: "Merino Wool Insulation",
   note: "Weather event (Spring & Autumn) - -0.2 yield per crop harvest. With Merino Wool Insulation placed it becomes +0.2, and with the season Guardian too +0.3 (0 without the item). Auto-detected via farm sync."
+}, {
+  id: "bee_migration",
+  name: "Bee Migration",
+  scope: "global",
+  target: null,
+  seasons: ["Spring", "Summer", "Autumn"],
+  limitedBoostName: "Bee Migration",
+  syncDetected: true,
+  note: "Weather event (Spring, Summer & Autumn) - honey production +0.2 (+0.3 with the season Guardian), plus the Wildflower Lure bonus."
+}, {
+  id: "fish_frenzy_event",
+  name: "Fish Frenzy",
+  scope: "global",
+  target: null,
+  limitedBoostName: "Fish Frenzy",
+  syncDetected: true,
+  note: "Weather event (every season) - each catch has a 40% chance of +1 fish (80% with the season Guardian)."
 }, {
   id: "summer_guardian",
   name: "Summer Guardian",
@@ -53240,6 +53400,7 @@ function commitSkillDraft() {
   }, 400);
 }
 function refreshAfterSkillChange() {
+  if (weatherGNow) farmSyncRefreshLimitedBoostActiveState(weatherGNow);
   if (typeof invalidateCostCache === "function") invalidateCostCache();
   renderBoostPanel();
   renderSkillPanel();
@@ -53603,6 +53764,7 @@ function computeBoostedCropStatsUncached(cropName, baseYield, baseTimeSec, plotC
           timeMult: effectiveTimeMult,
           remainingSec: limitedRemainingForWindow(b.limitedBoostName, windowSec)
         });
+      } else if (b.debuffStack && weatherModeNow && !simWeatherMode && weatherAvgNow && WEATHER_PLAN_THREATS.has(b.calendarKey)) {
       } else {
         globalTimeMult *= effectiveTimeMult;
       }
@@ -54167,6 +54329,7 @@ function weatherLiveEnd(snap) {
 }
 var weatherBountifulNow = 0.4;
 var weatherClothNow = false;
+var weatherGNow = null;
 function weatherAvgRaw(name) {
   if (!weatherModeNow || simWeatherMode || !weatherAvgNow) return null;
   const entry = WEATHER_STATE_ENTRIES.find((x) => x.name === name);
@@ -54175,6 +54338,11 @@ function weatherAvgRaw(name) {
     fraction: 0,
     value: 0
   };
+}
+function weatherGuardianForEvent(key) {
+  const season = getActiveSeason();
+  const meta = WEATHER_EVENTS[key];
+  return !!(meta && SEASON_GUARDIAN_IDS[season] && meta.seasons.includes(String(season).toLowerCase()) && isBoostActive(SEASON_GUARDIAN_IDS[season]));
 }
 function weatherAvgFor(name) {
   const raw = weatherAvgRaw(name);
@@ -54185,11 +54353,140 @@ function weatherAvgFor(name) {
   if (!selected) return Object.assign({}, raw, {
     fraction: 0
   });
-  if (raw.fraction > 0) return raw;
+  const item = toggles[0].isDebuff ? toggles[0].protectionItem : null;
+  const protectedByItem = !!(item && weatherGNow && weatherItemPlacedNow(weatherGNow, item));
+  const entryKey = (WEATHER_STATE_ENTRIES.find((x) => x.name === name) || {}).key;
+  const guardianCovered = raw.durSum > 0 ? raw.fraction === 0 : weatherGuardianForEvent(entryKey);
+  const covered = toggles[0].isDebuff && (protectedByItem || guardianCovered);
   return Object.assign({}, raw, {
-    fraction: 1,
-    forced: true
+    fraction: covered ? 0 : 1,
+    forced: !(raw.durSum > 0)
   });
+}
+var LURE_ITEM = "Wildflower Lure";
+var LURE_FLOWER_KEY = "hl_lure_flower";
+var LURE_DEFAULT_FLOWER = "Red Pansy";
+var LURE_DEFAULT_EVENT_DAYS = 4;
+try {
+  setLureFlowerOverride(localStorage.getItem(LURE_FLOWER_KEY));
+} catch (e) {
+  setLureFlowerOverride(null);
+}
+function isLureOn() {
+  if (weatherGNow) return weatherItemPlacedNow(weatherGNow, LURE_ITEM);
+  return !!getWeatherItemOverrides()[LURE_ITEM];
+}
+function getLureFlowerName() {
+  return lureFlower(weatherGNow) || LURE_DEFAULT_FLOWER;
+}
+function setLureFlowerName(name) {
+  if (!LURE_FLOWER_TIERS[name]) return false;
+  setLureFlowerOverride(name);
+  try {
+    localStorage.setItem(LURE_FLOWER_KEY, name);
+  } catch (e) {
+  }
+  if (weatherGNow) farmSyncRefreshLimitedBoostActiveState(weatherGNow);
+  clearBoostedStatsMemos();
+  return true;
+}
+function getLureFlowerChoices() {
+  return Object.keys(LURE_FLOWER_TIERS).map((name) => ({
+    name,
+    tier: LURE_FLOWER_TIERS[name]
+  }));
+}
+function weatherBeeForcedValue() {
+  const blessed = weatherGuardianForEvent("beeMigration");
+  return (blessed ? 0.3 : 0.2) + (isLureOn() ? lureHoneyBonus(lureTier(weatherGNow), blessed) : 0);
+}
+function weatherBeeEventDays() {
+  const bees = weatherGNow ? weatherEvents(weatherGNow).filter((e) => e.name === "beeMigration" && e.endAt > e.startAt) : [];
+  if (!bees.length) return {
+    days: LURE_DEFAULT_EVENT_DAYS,
+    min: LURE_DEFAULT_EVENT_DAYS,
+    max: LURE_DEFAULT_EVENT_DAYS,
+    fromForecast: false
+  };
+  const list = bees.map((e) => Math.max(1, Math.round((e.endAt - e.startAt) / 864e5)));
+  return {
+    days: list.reduce((a, b) => a + b, 0) / list.length,
+    min: Math.min.apply(null, list),
+    max: Math.max.apply(null, list),
+    fromForecast: true
+  };
+}
+function weatherLureAppliedBonus(blessed, tier) {
+  const entry = WEATHER_STATE_ENTRIES.find((x) => x.key === "beeMigration");
+  const raw = entry ? weatherAvgFor(entry.name) : null;
+  if (raw && !raw.forced && raw.durSum > 0) return raw.lureValue || 0;
+  return isLureOn() ? lureHoneyBonus(tier, blessed) : 0;
+}
+function getLureInfo(visited) {
+  const flower2 = getLureFlowerName();
+  const tier = LURE_FLOWER_TIERS[flower2] || 1;
+  const blessed = weatherGuardianForEvent("beeMigration");
+  const on = isLureOn();
+  const eventBase = blessed ? BEE_MIGRATION_HONEY.eventBlessed : BEE_MIGRATION_HONEY.event;
+  const lureBonus = lureHoneyBonus(tier, blessed);
+  const beeFraction = weatherPlanFraction("beeMigration");
+  const beeActive = beeFraction > 0;
+  const duration = weatherBeeEventDays();
+  const recipe = WEATHER_ITEM_RECIPES[LURE_ITEM].ingredients;
+  const parts = Object.keys(recipe).map((n) => ({
+    name: n,
+    qty: recipe[n]
+  })).concat([{
+    name: flower2,
+    qty: 1
+  }]);
+  const applies = on && beeActive;
+  let costCoins = 0;
+  const lines = parts.map((part) => {
+    const unitCoins = on ? getMaterialUnitCostCoins(part.name, getMaterialMode("WildflowerLure", part.name), visited) : 0;
+    costCoins += unitCoins * part.qty;
+    return {
+      name: part.name,
+      qty: part.qty,
+      unitFlower: coinsToFlower(unitCoins),
+      lineFlower: coinsToFlower(unitCoins * part.qty)
+    };
+  });
+  const costPerLure = coinsToFlower(costCoins);
+  const costPerEventDay = costPerLure / duration.days;
+  const costPerDay = applies ? beeFraction * costPerEventDay : 0;
+  const appliedBonus = weatherLureAppliedBonus(blessed, tier);
+  const guardianGain = Math.round((BEE_MIGRATION_HONEY.eventBlessed - BEE_MIGRATION_HONEY.event + (on ? lureHoneyBonus(tier, true) - lureHoneyBonus(tier, false) : 0)) * 1e6) / 1e6;
+  const beeAvgValue = beeActive ? weatherPlanValue("beeMigration", weatherBeeForcedValue()) : 0;
+  const beeContribLure = beeFraction * appliedBonus;
+  const beeContribBase = beeFraction * Math.max(0, beeAvgValue - appliedBonus);
+  const baseTotal = eventBase + (on ? lureBonus : 0);
+  return {
+    flower: flower2,
+    tier,
+    blessed,
+    on,
+    eventBase,
+    lureBonus,
+    lureBase: LURE_HONEY[tier],
+    guardianMult: LURE_GUARDIAN_MULTIPLIER,
+    totalDuringEvent: baseTotal,
+    beeFraction,
+    beeActive,
+    applies,
+    eventDays: duration.days,
+    eventDaysMin: duration.min,
+    eventDaysMax: duration.max,
+    eventDaysFromForecast: duration.fromForecast,
+    parts: lines,
+    costPerLure,
+    costPerEventDay,
+    costPerDay,
+    appliedBonus,
+    guardianGain,
+    beeContribBase,
+    beeContribLure
+  };
 }
 function weatherPlanFraction(key) {
   const entry = WEATHER_STATE_ENTRIES.find((x) => x.key === key);
@@ -54252,6 +54549,9 @@ var WEATHER_STATE_ENTRIES = [{
   name: "Fish Frenzy",
   key: "fishFrenzy"
 }];
+BOOSTS.forEach((b) => {
+  if (b.limitedBoostName && WEATHER_STATE_ENTRIES.some((x) => x.name === b.limitedBoostName)) b.hiddenFromOwnPanel = true;
+});
 var CALENDAR_SEASONAL_BOOSTS = [{
   name: "Sunshower",
   calendarKey: "sunshower",
@@ -54401,6 +54701,11 @@ function farmSyncRefreshLimitedBoostActiveState(g) {
       durationMs: status.durationMs || entry.durationMs
     };
   });
+  const guardianMap = {};
+  Object.keys(SEASON_GUARDIAN_IDS).forEach((season) => {
+    guardianMap[season + " Guardian"] = isBoostActive(SEASON_GUARDIAN_IDS[season]);
+  });
+  setGuardianSelections(guardianMap);
   weatherModeNow = weatherOn(g, now);
   const weatherEntries = weatherModeNow ? WEATHER_STATE_ENTRIES : [];
   if (weatherModeNow) {
@@ -54421,12 +54726,16 @@ function farmSyncRefreshLimitedBoostActiveState(g) {
     weatherFrenzyNow = frenzy.amount > 0 ? frenzy : null;
     const planAvgs = weatherPlanAverages(g);
     weatherAvgNow = weatherLiveOnly ? null : planAvgs;
-    const placedItem = (n) => (g && g.collectibles ? g.collectibles[n] || [] : []).some((p) => p && p.coordinates);
+    weatherGNow = g;
+    const placedItem = (n) => weatherItemPlacedNow(g, n);
     const rawValue = (key, fb) => planAvgs && planAvgs[key] && planAvgs[key].durSum > 0 ? planAvgs[key].value : fb;
     weatherClothNow = placedItem("Shade Cloth");
-    weatherSunSpeedNow = rawValue("sunshower", weatherClothNow ? 1.6 : 1.3);
-    weatherRainsNow = rawValue("heavyRains", placedItem("Merino Wool Insulation") ? 0.2 : -0.2);
-    weatherBountifulNow = rawValue("bountifulHarvest", 0.4);
+    const sunBlessed = weatherGuardianForEvent("sunshower");
+    const rainBlessed = weatherGuardianForEvent("heavyRains");
+    const bountyBlessed = weatherGuardianForEvent("bountifulHarvest");
+    weatherSunSpeedNow = rawValue("sunshower", weatherClothNow && sunBlessed ? 2 : weatherClothNow || sunBlessed ? 1.6 : 1.3);
+    weatherRainsNow = rawValue("heavyRains", placedItem("Merino Wool Insulation") ? rainBlessed ? 0.3 : 0.2 : rainBlessed ? 0 : -0.2);
+    weatherBountifulNow = rawValue("bountifulHarvest", bountyBlessed ? 0.8 : 0.4);
   } else {
     weatherSunSpeedNow = 1.3;
     weatherRainsNow = 0;
@@ -54434,6 +54743,7 @@ function farmSyncRefreshLimitedBoostActiveState(g) {
     weatherAvgNow = null;
     weatherBountifulNow = 0.4;
     weatherClothNow = false;
+    weatherGNow = null;
   }
   CALENDAR_SEASONAL_BOOSTS.filter((entry) => !weatherModeNow && entry.name !== "Flood" && entry.name !== "Heavy Rains").forEach((entry) => {
     const status = farmSyncGetCalendarBoostStatus(g, entry.calendarKey, entry.durationMs);
@@ -54448,6 +54758,115 @@ function farmSyncRefreshLimitedBoostActiveState(g) {
   limitedBoostActiveState = state2;
   calendarDebuffProtection = protection;
   return state2;
+}
+var WEATHER_OVERRIDES_KEY = "hl_weather_item_overrides";
+try {
+  setWeatherItemOverrides(JSON.parse(localStorage.getItem(WEATHER_OVERRIDES_KEY) || "{}"));
+} catch (e) {
+  setWeatherItemOverrides({});
+}
+function saveWeatherItemOverrides() {
+  try {
+    localStorage.setItem(WEATHER_OVERRIDES_KEY, JSON.stringify(getWeatherItemOverrides()));
+  } catch (e) {
+  }
+}
+function clearWeatherItemOverrides() {
+  setWeatherItemOverrides({});
+  saveWeatherItemOverrides();
+}
+function isWeatherEventBoost(b) {
+  return !!(b && b.limitedBoostName && WEATHER_STATE_ENTRIES.some((x) => x.name === b.limitedBoostName));
+}
+var WEATHER_EVENT_ORDER = ["bountifulHarvest", "sunshower", "heavyRains", "beeMigration", "fishFrenzy", "insectPlague", "flood", "tornado", "greatFreeze"];
+function getWeatherEventRows() {
+  const now = Date.now();
+  const events = weatherGNow ? weatherEvents(weatherGNow) : [];
+  return WEATHER_EVENT_ORDER.map((key) => {
+    const entry = WEATHER_STATE_ENTRIES.find((x) => x.key === key);
+    const boost = entry ? BOOSTS.find((b) => b.limitedBoostName === entry.name) : null;
+    if (!boost) return null;
+    const locked = isSeasonLocked(boost);
+    const on = selectedBoosts.includes(boost.id) && !locked;
+    const mine = events.filter((e) => e.name === key);
+    const upcoming = mine.filter((e) => e.startAt > now).sort((a, b) => a.startAt - b.startAt)[0] || null;
+    const current = mine.find((e) => e.startAt <= now && now < e.endAt) || null;
+    const itemName = boost.isDebuff ? boost.protectionItem : null;
+    return {
+      id: boost.id,
+      key,
+      name: boost.name,
+      note: boost.note,
+      seasons: boost.seasons && boost.seasons.length ? boost.seasons : SEASON_ORDER,
+      locked,
+      on,
+      inForecast: mine.length > 0,
+      activeNow: !!current,
+      nextStartInSec: upcoming ? Math.max(0, (upcoming.startAt - now) / 1e3) : null,
+      durationSec: current || upcoming ? ((current || upcoming).endAt - (current || upcoming).startAt) / 1e3 : null,
+      protectionItem: itemName,
+      protectedByItem: !!(itemName && weatherGNow && weatherItemPlacedNow(weatherGNow, itemName))
+    };
+  }).filter(Boolean);
+}
+function getWeatherItemRows() {
+  return Object.keys(WEATHER_ITEM_EVENTS).map((name) => {
+    const overrides = getWeatherItemOverrides();
+    const synced = weatherGNow ? weatherItemSyncedPlaced(weatherGNow, name) : false;
+    const on = weatherGNow ? weatherItemPlacedNow(weatherGNow, name) : !!overrides[name];
+    const eventKey = WEATHER_ITEM_EVENTS[name];
+    const entry = WEATHER_STATE_ENTRIES.find((x) => x.key === eventKey);
+    return {
+      name,
+      eventKey,
+      eventName: entry ? entry.name : eventKey,
+      on,
+      synced,
+      overridden: Object.prototype.hasOwnProperty.call(overrides, name),
+      recipe: WEATHER_ITEM_RECIPES[name] || null
+    };
+  });
+}
+function hasWeatherSyncData() {
+  return !!(weatherModeNow && weatherGNow);
+}
+function toggleWeatherEvent(id) {
+  const boost = BOOSTS.find((b) => b.id === id);
+  if (!boost || !isWeatherEventBoost(boost)) return {
+    ok: false
+  };
+  if (isSeasonLocked(boost)) return {
+    ok: false,
+    locked: true,
+    seasons: boost.seasons || []
+  };
+  const next = selectedBoosts.includes(id) ? selectedBoosts.filter((x) => x !== id) : selectedBoosts.concat([id]);
+  selectedBoosts = next;
+  boostDraftSelectedBoosts = next.slice();
+  saveBoostState();
+  refreshAfterSkillChange();
+  return {
+    ok: true,
+    on: next.includes(id)
+  };
+}
+function toggleWeatherItem(name) {
+  if (!Object.prototype.hasOwnProperty.call(WEATHER_ITEM_EVENTS, name)) return {
+    ok: false
+  };
+  const row3 = getWeatherItemRows().find((r) => r.name === name);
+  const overrides = getWeatherItemOverrides();
+  const want = !row3.on;
+  if (weatherGNow && want === weatherItemSyncedPlaced(weatherGNow, name)) delete overrides[name];
+  else overrides[name] = want;
+  setWeatherItemOverrides(overrides);
+  saveWeatherItemOverrides();
+  if (weatherGNow) farmSyncRefreshLimitedBoostActiveState(weatherGNow);
+  refreshAfterSkillChange();
+  return {
+    ok: true,
+    on: want
+  };
 }
 function hasLimitedBoostSyncData() {
   return Object.keys(limitedBoostActiveState).length > 0;
@@ -57073,7 +57492,8 @@ function applyFarmBoostsOnly(json) {
   BOOSTS.forEach((b) => {
     if (b.source === "skill") return;
     if (b.limitedBoostName) {
-      if ((weatherAvgRaw(b.limitedBoostName) ? weatherAvgRaw(b.limitedBoostName).fraction * 86400 : getLimitedBoostRemainingSec(b.limitedBoostName)) > 0 && !freshBoostIds.includes(b.id)) freshBoostIds.push(b.id);
+      const rawWeather = weatherAvgRaw(b.limitedBoostName);
+      if ((rawWeather ? rawWeather.durSum > 0 ? 1 : 0 : getLimitedBoostRemainingSec(b.limitedBoostName)) > 0 && !freshBoostIds.includes(b.id)) freshBoostIds.push(b.id);
       return;
     }
     const bareName = (b.name || "").replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase();
@@ -59828,6 +60248,7 @@ async function performFarmPanelSync(farmId) {
     const mergedFreshState = farmPanelMergeAuthoritativeResourceData(json, boostSourceState, communityResult.ok);
     const result = applyFarmSkillsOnly(boostSourceState, json);
     __mark("  applyFarmSkillsOnly");
+    clearWeatherItemOverrides();
     const boostResult = applyFarmBoostsOnly(mergedFreshState);
     __mark("  applyFarmBoostsOnly");
     const affectionToolsResult = applyFarmAnimalAffectionToolsOnly(boostSourceState);
@@ -72884,7 +73305,7 @@ function fishCatchYieldMult(tier) {
   if (tier === "expert") mult += caveSkillValue("skill_fishy_gamble") / 100;
   if (weatherModeNow && !simWeatherMode) {
     const frenzyShare = fishFrenzyOn ? 1 : weatherPlanFraction("fishFrenzy");
-    if (frenzyShare > 0) mult += frenzyShare * (weatherPlanValue("fishFrenzy", 0.4) + getFrenziedFishExtra());
+    if (frenzyShare > 0) mult += frenzyShare * (weatherPlanValue("fishFrenzy", weatherGuardianForEvent("fishFrenzy") ? 0.8 : 0.4) + getFrenziedFishExtra());
   } else if (fishFrenzyOn) mult += getFrenziedFishExtra();
   if (typeof fishingBoostYieldAdd === "function") mult += fishingBoostYieldAdd(tier);
   return mult;
@@ -83530,6 +83951,7 @@ craftedToolsInit({
 
 export {
   GAME_ICON_DATA,
+  LURE_HONEY,
   foldClock,
   renderBeginnerPanel,
   renderSeasonToggle,
@@ -83591,6 +84013,9 @@ export {
   caveDayTotals,
   GOBLIN_MERCHANT_ICON,
   normalizeSeason,
+  seasonCardsHtml,
+  loadSavedSeason,
+  saveSeason,
   restockShareCount,
   restockSeedIconsHtml,
   toolRestockShareCount,
@@ -83756,6 +84181,17 @@ export {
   getActiveBoostsForCrop,
   getEffectiveYieldAdd,
   formatDuration,
+  isLureOn,
+  getLureFlowerName,
+  setLureFlowerName,
+  getLureFlowerChoices,
+  getLureInfo,
+  isWeatherEventBoost,
+  getWeatherEventRows,
+  getWeatherItemRows,
+  hasWeatherSyncData,
+  toggleWeatherEvent,
+  toggleWeatherItem,
   getLimitedBoostRemainingSec,
   feePercent,
   flowerPerGem,
@@ -83793,6 +84229,7 @@ export {
   spiceMaterialMode,
   setSpiceMaterialMode,
   computeSpiceFigures,
+  getIconSmall,
   runDeferredInitialRender,
   __deferredInitialRenderCallbacks,
   PET_CATEGORY_ICON,

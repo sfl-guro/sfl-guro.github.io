@@ -1,11 +1,14 @@
 import * as calc from "./calculator.js";
 import * as prices from "./prices.js";
 import * as ui from "./ui.js";
-import { boostsBySubjectHtml } from "./rescalc_boosts.js";
+import { boostsBySubjectHtml, rowHtml as boostRowHtml } from "./rescalc_boosts.js";
 import { loadBaseHoneyIfNeeded } from "./storage.js";
 import { applySelection, currentRatio } from "./gem_packs.js";
+import { seasonCardsHtml, loadSavedSeason, saveSeason } from "./rescalc_shared.js";
 
 const MAX_ROWS = 40;
+
+const STORE_KEY = "guro_rc_honey_v1";
 
 let host = null;
 let popup = null;
@@ -17,6 +20,7 @@ let listening = false;
 let detailsOpen = false;
 let openMenu = null;
 let savedSkillCategory = null;
+let season = null;
 
 function esc(s) {
   return calc.escapeHtml(String(s));
@@ -87,13 +91,15 @@ function totalsOf(e) {
   const fee = gross - e.revenuePerHiveDay * e.hives;
   const restock = e.flowerRestockCost * e.hives;
   const cost = e.totalCostDay - restock;
-  const net = gross - fee - cost - restock - s.total;
+  const lureCost = e.lureCostDay || 0;
+  const net = gross - fee - cost - restock - s.total - lureCost;
   return {
     gross: gross,
     fee: fee,
     cost: cost,
     restock: restock,
     shrine: s.total,
+    lure: lureCost,
     shrines: s.shrines,
     net: net,
     honey: e.hiveStats.honeyPerHiveDay * e.hives,
@@ -133,14 +139,85 @@ function cropPickerHtml() {
   return `<div class="rc-dd rc-dd-inline" data-rc-dd="crop">${ddButtonHtml("crop", ui.getIcon(name), name)}${openMenu === "crop" ? cropMenuHtml() : ""}</div>`;
 }
 
+const LURE_ITEM_NAME = "Wildflower Lure";
+
+function lureFlowerIcon(name) {
+  if (calc.IMAGE_ICONS[name]) return ui.getIcon(name);
+  const v = calc.FLOWER_VARIETIES[name];
+  return `<span class="rc-dd-emoji">${v ? v.icon : "🌸"}</span>`;
+}
+
+function lureMenuHtml() {
+  const current = calc.getLureFlowerName();
+  const choices = calc.getLureFlowerChoices();
+  const tiers = [ 1, 2, 3, 4 ];
+  const body = tiers.map(t => {
+    const rows = choices.filter(c => c.tier === t);
+    if (!rows.length) return "";
+    const head = `<div class="rc-dd-group">Tier ${t} · +${n2(calc.LURE_HONEY[t])} speed</div>`;
+    const opts = rows.map(c => {
+      const on = c.name === current;
+      return `<div class="rc-dd-opt${on ? " is-on" : ""}" role="option" tabindex="0" aria-selected="${on ? "true" : "false"}" data-rc-dd-pick="lure" data-rc-value="${esc(c.name)}"><span class="rc-dd-icon">${lureFlowerIcon(c.name)}</span><span class="rc-dd-label">${esc(c.name)}</span></div>`;
+    }).join("");
+    return head + opts;
+  }).join("");
+  return `<div class="rc-dd-menu guro-frame" role="listbox">${body}</div>`;
+}
+
+function lureRecipeHtml(lure) {
+  const ing = (icon, qty) => `<span class="rc-lure-ing">${icon}<span>${n2(qty)}</span></span>`;
+  const parts = lure.parts.map((p, i) => ing(i < lure.parts.length - 1 ? ui.getIcon(p.name) : lureFlowerIcon(p.name), p.qty));
+  return `<div class="rc-lure-recipe guro-frame" aria-label="Wildflower Lure recipe">${parts.join(`<span class="rc-lure-plus">+</span>`)}</div>`;
+}
+
+function lureStatusHtml(lure) {
+  if (!lure.on) return `<div class="rc-note">The Lure is off. Turn it on to include it whenever Bee Migration is active.</div>`;
+  if (!lure.beeActive) return `<div class="rc-note">No Bee Migration is active or switched on, so the Lure adds no cost and no boost. Switch Bee Migration on in Weather to include it.</div>`;
+  const pct = lure.beeFraction >= 0.9995 ? "all" : `${n2(lure.beeFraction * 100)}%`;
+  const span = lure.eventDaysMin === lure.eventDaysMax ? `${lure.eventDaysMin}` : `${lure.eventDaysMin} to ${lure.eventDaysMax}`;
+  const src = lure.eventDaysFromForecast ? "from your forecast" : "no forecast, Bee Migration runs 4 days";
+  return `<div class="rc-note">Bee Migration covers ${pct} of your window. One Lure lasts until the event ends (${span} days, ${src}), so its cost is spread over those days.</div>`;
+}
+
+function lureBoostHtml(lure) {
+  const guardian = lure.blessed ? `<span class="rc-kv-sub">Guardian ×${n2(lure.guardianMult)}</span>` : "";
+  const total = lure.on ? lure.totalDuringEvent : lure.eventBase;
+  return `<div class="rc-values rc-lure-stats">
+    ${valueBoxHtml("Lure Tier", `Tier ${lure.tier}`)}
+    ${valueBoxHtml("Lure Boost", `+${n2(lure.lureBonus)} speed${guardian}`)}
+    ${valueBoxHtml("Bee Migration", `+${n2(lure.eventBase)} speed`)}
+    ${valueBoxHtml("During Event", `+${n2(total)} speed`)}
+    ${valueBoxHtml("Guardian", `+${n2(lure.guardianGain)} speed${lure.blessed ? `<span class="rc-kv-sub">Active</span>` : ""}`)}
+    ${lure.on ? valueBoxHtml("Cost / Lure", flowerHtml(lure.costPerLure)) : ""}
+    ${lure.applies ? valueBoxHtml("Cost / Day", flowerHtml(lure.costPerDay)) : ""}
+  </div>`;
+}
+
+function lureFieldHtml() {
+  const lure = calc.getLureInfo();
+  const name = calc.getLureFlowerName();
+  const picker = `<div class="rc-dd" data-rc-dd="lure">${ddButtonHtml("lure", lureFlowerIcon(name), name)}${openMenu === "lure" ? lureMenuHtml() : ""}</div>`;
+  const toggle = `<div class="rc-lure-toggle guro-frame" role="checkbox" tabindex="0" aria-checked="${lure.on ? "true" : "false"}" data-rc-lure-toggle><input type="checkbox" class="rc-boost-check" tabindex="-1"${lure.on ? " checked" : ""} aria-hidden="true"><span>Use a Wildflower Lure</span></div>`;
+  return `<div class="rc-field rc-lure">
+      <div class="rc-field-label">Wildflower Lure</div>
+      ${lureRecipeHtml(lure)}
+      ${picker}
+      ${toggle}
+      ${lureBoostHtml(lure)}
+      ${lureStatusHtml(lure)}
+    </div>`;
+}
+
 function pickerHtml() {
   return `<section class="rc-block guro-frame" aria-label="Honey Calculator">
     <div class="rc-block-title">Honey Calculator</div>
+    <div class="rc-seasons" id="rcSeasons">${seasonCardsHtml(season)}</div>
     <div class="rc-field">
       <div class="rc-field-label">Flower</div>
       ${flowerPickerHtml("flower")}
     </div>
     <div class="rc-note">Beehives only collect honey while a flower is growing next to them, so pick the flower you plant. Its seed cost, growth time and restock cost are part of the result.</div>
+    ${lureFieldHtml()}
   </section>`;
 }
 
@@ -166,6 +243,7 @@ function valuesHtml(t) {
     ${valueBoxHtml("Flower Cost", flowerHtml(t.cost))}
     ${valueBoxHtml("Shrine Cost", flowerHtml(t.shrine))}
     ${valueBoxHtml("Restock Cost", flowerHtml(t.restock))}
+    ${t.lure > 0 ? valueBoxHtml("Lure Cost", flowerHtml(t.lure)) : ""}
     ${feeBox}
   </div>
   <div class="rc-net-row">
@@ -188,6 +266,7 @@ function resultsHtml() {
       <button type="button" class="rc-tool guro-frame" data-rc-open="skills">Skills</button>
       <button type="button" class="rc-tool guro-frame" data-rc-open="boost">Boost</button>
       <button type="button" class="rc-tool guro-frame" data-rc-open="hives">Hives</button>
+      <button type="button" class="rc-tool guro-frame" data-rc-open="weather">Weather</button>
     </div>
     ${modeNoteHtml(e)}
     <div id="rcResults">${tilesHtml(e, t)}${valuesHtml(t)}</div>
@@ -240,11 +319,19 @@ function boostRowsHtml(list) {
   return list.map(b => `<div class="rc-boost-row">${ui.getBoostIconAnyFallback(b.name)}<span class="rc-boost-name">${esc(b.name)}</span><span class="rc-boost-eff">${esc(effectText(b))}</span></div>`).join("");
 }
 
+function weatherBoostRowsHtml(e) {
+  const l = e.lure;
+  if (!l || !l.beeActive) return "";
+  const share = l.beeFraction >= 0.9995 ? "" : ` · ${n2(l.beeFraction * 100)}% of window`;
+  const row = (name, v) => `<div class="rc-boost-row">${ui.getBoostIconAnyFallback(name)}<span class="rc-boost-name">${esc(name)}</span><span class="rc-boost-eff">+${n2(v)} speed${share}</span></div>`;
+  return row("Bee Migration", l.beeContribBase) + (l.on && l.beeContribLure > 0 ? row(LURE_ITEM_NAME, l.beeContribLure) : "");
+}
+
 function appliedBoostHtml(e) {
   const hive = e.hiveStats.activeBoosts.filter(b => effectText(b));
   const flower = e.flowerStats.activeBoosts.filter(b => effectText(b));
-  const section = (label, items) => items.length ? `<div class="rc-boost-group"><div class="rc-boost-label">${label}</div>${boostRowsHtml(items)}</div>` : "";
-  const body = section("Hive Boost", hive) + section("Flower Boost", flower);
+  const section = (label, items, extra) => items.length || extra ? `<div class="rc-boost-group"><div class="rc-boost-label">${label}</div>${boostRowsHtml(items)}${extra || ""}</div>` : "";
+  const body = section("Hive Boost", hive, weatherBoostRowsHtml(e)) + section("Flower Boost", flower);
   return `<div class="rc-group"><div class="rc-comp-sub">Applied Boost</div>${body || `<div class="rc-boost-none">No boost applied</div>`}</div>`;
 }
 
@@ -282,6 +369,33 @@ function swarmBonusHtml(e) {
   </div>`;
 }
 
+function lureModeButtons(name, mode) {
+  const b = (m, label) => `<button type="button" class="es-mode-btn es-toolcfg-tbtn${mode === m ? " active" : ""}" data-rc-lure-mode="${m}" data-rc-lure-item="${esc(name)}">${label}</button>`;
+  return b("collect", "Collect") + b("buy", "Buy");
+}
+
+function lureComputationHtml(e) {
+  const l = e.lure;
+  if (!l || !l.on) return "";
+  const rows = l.parts.map((p, i) => {
+    const icon = i < l.parts.length - 1 ? ui.getIcon(p.name) : lureFlowerIcon(p.name);
+    const mode = calc.getMaterialMode("WildflowerLure", p.name);
+    return `<div class="rc-tool-mat"><span class="rc-tool-mat-item"><span class="rc-tool-mat-qty">${n2(p.qty)}×</span>${icon}<span class="rc-tool-mat-name">${esc(p.name)}</span><span class="rc-kv-sub">${flowerHtml(p.lineFlower)}</span></span><span class="es-toolcfg-tog">${lureModeButtons(p.name, mode)}</span></div>`;
+  }).join("");
+  const applied = l.applies ? `${flowerHtml(l.costPerDay)}<span class="rc-kv-sub">${n2(l.beeFraction * 100)}% × ${fl(l.costPerEventDay)}${calc.FLOWER_ICON}/event day</span>` : `0${calc.FLOWER_ICON}<span class="rc-kv-sub">no Bee Migration</span>`;
+  const days = l.eventDaysMin === l.eventDaysMax ? l.eventDaysMin : l.eventDaysMin + " to " + l.eventDaysMax;
+  return `<div class="rc-group"><div class="rc-comp-sub rc-lure-comp-head">${ui.getIcon(LURE_ITEM_NAME)}<span>Wildflower Lure · Tier ${l.tier}</span></div>
+    <div class="rc-lure-mats">${rows}</div>
+    <div class="rc-note">Collect uses the sell price minus the market fee. Buy uses the market price.</div>
+    <div class="rc-kv-grid">
+      ${kv("Cost / Lure", flowerHtml(l.costPerLure), "rc-kv-wide")}
+      ${kv("Lasts", `${days} days <span class="rc-kv-sub">until the event ends</span>`)}
+      ${kv("Cost / Event Day", flowerHtml(l.costPerEventDay))}
+      ${kv("Honey Speed Added", `+${n2(l.appliedBonus)}`)}
+      ${kv("Applied Cost / Day", applied, "rc-kv-wide")}
+    </div></div>`;
+}
+
 function calculatorCardHtml(e) {
   const feeNote = calc.feePercent > 0 ? `<span class="rc-kv-sub">(${calc.fmt(e.netHoneySell)}${calc.FLOWER_ICON} after ${calc.feePercent}% fee)</span>` : "";
   const formula = e.flowerStats.expectedYield > 1 ? `<span class="rc-kv-sub">(${calc.fmt(e.flowerCostFlower)}${calc.FLOWER_ICON} ÷ ${calc.fmt(e.flowerStats.expectedYield)} expected flowers/cycle = ${calc.fmt(e.costPerFlower)}${calc.FLOWER_ICON}/flower)</span>` : "";
@@ -309,6 +423,7 @@ function calculatorCardHtml(e) {
         ${kv("Revenue / Hive / Day", `${calc.fmt(e.hiveStats.honeyPerHiveDay * e.netHoneySell)}${calc.FLOWER_ICON}`, "rc-kv-wide")}
       </div>
     </div>
+    ${lureComputationHtml(e)}
     ${swarmBonusHtml(e)}
   </article>`;
 }
@@ -325,6 +440,7 @@ function profitCardHtml(e, t) {
       ${kv("Flower Cost", flowerHtml(t.cost))}
       ${kv("Seed Restock Cost", flowerHtml(t.restock))}
       ${kv("Shrine Cost", `${flowerHtml(t.shrine)}${shrineNames}`)}
+      ${t.lure > 0 ? kv("Wildflower Lure Cost", flowerHtml(t.lure)) : ""}
       ${calc.feePercent > 0 ? kv("Market Fee", flowerHtml(t.fee)) : ""}
       ${kv("Profit / Hive / Day", `<span class="${perHive >= 0 ? "is-profit" : "is-loss"}">${signed(perHive, fl)}${calc.FLOWER_ICON}</span>`, "rc-kv-wide")}
       ${kv(`Total / ${calc.fmt(e.hives)} Hives / Day`, `<span class="${t.net >= 0 ? "is-profit" : "is-loss"}">${signed(t.net, fl)}${calc.FLOWER_ICON}</span>`, "rc-kv-wide rc-kv-net")}
@@ -362,7 +478,18 @@ function boostBodyHtml() {
     noteSkip: /./,
     allLabel: "Boost for All"
   });
-  return `<div class="rc-pop-hint">Boosts that affect your hives and ${esc(flower)}. Tap a boost to switch it on or off, then press Save.</div>${html || `<div class="rc-empty">No boosts found.</div>`}`;
+  const guardians = guardianBoostHtml();
+  return `<div class="rc-pop-hint">Boosts that affect your hives and ${esc(flower)}. Tap a boost to switch it on or off, then press Save.</div>${html + guardians || `<div class="rc-empty">No boosts found.</div>`}`;
+}
+
+const GUARDIAN_ORDER = [ "Spring", "Summer", "Autumn" ];
+
+function guardianBoostHtml() {
+  const list = calc.BOOSTS.filter(b => GUARDIAN_ORDER.includes(b.guardianSeason)).sort((a, b) => GUARDIAN_ORDER.indexOf(a.guardianSeason) - GUARDIAN_ORDER.indexOf(b.guardianSeason));
+  if (!list.length) return "";
+  const gain = calc.getLureInfo().guardianGain;
+  const rows = list.map(b => boostRowHtml(b, esc(`+${n2(gain)} speed during Bee Migration`), /./)).join("");
+  return `<div class="rc-boost-subject"><div class="rc-boost-subject-title guro-frame"><span class="rc-boost-subject-icon">${ui.getIcon("Beehive")}</span><span>Season Guardians</span></div><div class="rc-boost-section"><div class="rc-boost-section-title">Time</div>${rows}</div></div>`;
 }
 
 function hivesBodyHtml() {
@@ -547,6 +674,17 @@ function pickFlower(name) {
   prices.invalidateCostCache();
 }
 
+function pickLure(name) {
+  if (!calc.setLureFlowerName(name)) return;
+  if (!calc.isLureOn()) calc.toggleWeatherItem(LURE_ITEM_NAME);
+  prices.invalidateCostCache();
+}
+
+function toggleLure() {
+  calc.toggleWeatherItem(LURE_ITEM_NAME);
+  prices.invalidateCostCache();
+}
+
 function pickCrop(name) {
   if (!calc.BASE_CROPS[name]) return;
   calc.setSelectedSwarmCrop(name);
@@ -565,7 +703,7 @@ function handleDropdown(e) {
     const kind = pick.getAttribute("data-rc-dd-pick");
     const value = pick.getAttribute("data-rc-value");
     openMenu = null;
-    if (kind === "crop") pickCrop(value); else pickFlower(value);
+    if (kind === "crop") pickCrop(value); else if (kind === "lure") pickLure(value); else pickFlower(value);
     refreshAll();
     return true;
   }
@@ -576,11 +714,36 @@ function handleDropdown(e) {
   return false;
 }
 
+function ensureFlowerInSeason() {
+  if (!calc.isFlowerVarietySeasonLocked(calc.selectedHoneyFlower)) return;
+  const next = Object.keys(calc.FLOWER_VARIETIES).find(n => !calc.isFlowerVarietySeasonLocked(n));
+  if (!next) return;
+  calc.setSelectedHoneyFlower(next);
+  calc.toast(`🌸 ${next} selected, the previous flower is out of season`);
+}
+
 function onClick(e) {
+  const lureToggle = e.target.closest("[data-rc-lure-toggle]");
+  if (lureToggle) {
+    toggleLure();
+    refreshAll();
+    return;
+  }
   const details = e.target.closest("[data-rc-details]");
   if (details) {
     detailsOpen = !detailsOpen;
     refreshResults();
+    return;
+  }
+  const seasonBtn = e.target.closest("[data-rc-season]");
+  if (seasonBtn) {
+    season = seasonBtn.getAttribute("data-rc-season");
+    calc.setSeasonOverride(season);
+    prices.invalidateCostCache();
+    saveSeason(STORE_KEY, season);
+    openMenu = null;
+    ensureFlowerInSeason();
+    refreshAll();
     return;
   }
   const open = e.target.closest("[data-rc-open]");
@@ -597,6 +760,14 @@ function onDocClick(e) {
     return;
   }
   if (!overlayEl.contains(e.target)) return;
+  const lureMode = e.target.closest("[data-rc-lure-mode]");
+  if (lureMode) {
+    calc.setMaterialMode("WildflowerLure", lureMode.getAttribute("data-rc-lure-item"), lureMode.getAttribute("data-rc-lure-mode"));
+    prices.invalidateCostCache();
+    renderOverlayBody();
+    refreshResults();
+    return;
+  }
   if (e.target.closest("#rcNodesSave")) {
     saveHives();
     return;
@@ -614,6 +785,11 @@ function onDocInput(e) {
 }
 
 function onKey(e) {
+  if ((e.key === "Enter" || e.key === " ") && e.target && e.target.closest && e.target.closest("[data-rc-lure-toggle]")) {
+    e.preventDefault();
+    e.target.closest("[data-rc-lure-toggle]").click();
+    return;
+  }
   if ((e.key === "Enter" || e.key === " ") && e.target && e.target.closest && e.target.closest("[data-rc-dd-pick]")) {
     e.preventDefault();
     e.target.closest("[data-rc-dd-pick]").click();
@@ -647,6 +823,8 @@ function onExternalChange() {
 
 export function mountHoneyCalculator(root) {
   host = root;
+  season = loadSavedSeason(STORE_KEY);
+  calc.setSeasonOverride(season);
   prices.invalidateCostCache();
   detailsOpen = false;
   openMenu = null;
@@ -663,6 +841,7 @@ export function mountHoneyCalculator(root) {
 }
 
 export function unmountHoneyCalculator() {
+  calc.setSeasonOverride(null);
   prices.invalidateCostCache();
   if (popup) destroyPopup();
   if (promptEl) {

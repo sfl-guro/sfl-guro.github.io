@@ -2,7 +2,7 @@ import {
   api,
   initNav,
   initRouter
-} from "./chunk.VONRD7UL.js";
+} from "./chunk.AKT4CYLY.js";
 import {
   initGemPacks
 } from "./chunk.F7REBWYF.js";
@@ -23,9 +23,13 @@ import {
   farmPanelDetectActiveMutants,
   farmPanelDetectMoneyTreeBonus,
   farmPanelGameState,
+  getIconSmall,
   getRealSeason,
+  getWeatherEventRows,
+  getWeatherItemRows,
   harvestLogFarmId,
   harvestStateInit,
+  hasWeatherSyncData,
   previewSeason,
   renderFarmPanelInfo,
   renderSeasonToggle,
@@ -36,8 +40,10 @@ import {
   stateCodeValid,
   stateLastSaved,
   stateSetCode,
-  toast
-} from "./chunk.IXRUNYMW.js";
+  toast,
+  toggleWeatherEvent,
+  toggleWeatherItem
+} from "./chunk.U35J4B6P.js";
 import "./chunk.XKJMJZUJ.js";
 import "./chunk.LPEVZJ4B.js";
 import "./chunk.D3PHX6VZ.js";
@@ -45,6 +51,231 @@ import {
   ICON_DATA
 } from "./chunk.VR6FV3KR.js";
 import "./chunk.AS3VMXOQ.js";
+
+// src/rescalc_weather.js
+var EVENT_EMOJI = {
+  bountifulHarvest: "\u{1F33E}",
+  sunshower: "\u{1F326}\uFE0F",
+  heavyRains: "\u{1F327}\uFE0F",
+  beeMigration: "\u{1F41D}",
+  fishFrenzy: "\u{1F41F}",
+  insectPlague: "\u{1FAB2}",
+  flood: "\u{1F30A}",
+  tornado: "\u{1F32A}\uFE0F",
+  greatFreeze: "\u2744\uFE0F"
+};
+var ITEM_BY_EVENT = {
+  flood: "Sandbag",
+  tornado: "Balk",
+  insectPlague: "Pest Smoker",
+  greatFreeze: "Thaw Stone",
+  heavyRains: "Merino Wool Insulation",
+  sunshower: "Shade Cloth",
+  beeMigration: "Wildflower Lure",
+  bountifulHarvest: "Bountiful Harvest",
+  fishFrenzy: "Fish Frenzy"
+};
+var overlayEl = null;
+var tab = "events";
+var draftEvents = {};
+var draftItems = {};
+function esc(s) {
+  return escapeHtml(String(s == null ? "" : s));
+}
+function fmtDur(sec) {
+  if (sec == null) return "";
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor(sec % 86400 / 3600);
+  const m = Math.floor(sec % 3600 / 60);
+  if (d > 0) return d + "d " + h + "h";
+  if (h > 0) return h + "h " + m + "m";
+  return Math.max(1, m) + "m";
+}
+function iconBig(name, emoji) {
+  const html = getIconSmall(name);
+  if (html && html.indexOf("<img") === 0) return html.replace(/width:11px;height:11px/, "width:26px;height:26px");
+  return `<span class="rcw-emoji">${emoji || "\u{1F33E}"}</span>`;
+}
+function eventIcon(row) {
+  const item = ITEM_BY_EVENT[row.key];
+  if (item) return iconBig(item, EVENT_EMOJI[row.key]);
+  return `<span class="rcw-emoji">${EVENT_EMOJI[row.key] || "\u{1F33E}"}</span>`;
+}
+function eventStatus(r) {
+  if (r.locked) return `<span class="rcw-tag rcw-tag-lock">Not in season</span>`;
+  if (r.activeNow) return `<span class="rcw-tag rcw-tag-live">Active now${r.durationSec ? " \xB7 " + fmtDur(r.durationSec) : ""}</span>`;
+  if (r.inForecast && r.nextStartInSec != null) return `<span class="rcw-tag">In forecast \xB7 starts in ${fmtDur(r.nextStartInSec)}</span>`;
+  return `<span class="rcw-tag rcw-tag-dim">Not in forecast</span>`;
+}
+function initDraft() {
+  draftEvents = {};
+  draftItems = {};
+  getWeatherEventRows().forEach((r) => {
+    draftEvents[r.id] = !!r.on;
+  });
+  getWeatherItemRows().forEach((r) => {
+    draftItems[r.name] = !!r.on;
+  });
+}
+function isDirty() {
+  const evDirty = getWeatherEventRows().some((r) => !r.locked && draftEvents[r.id] !== !!r.on);
+  const itDirty = getWeatherItemRows().some((r) => draftItems[r.name] !== !!r.on);
+  return evDirty || itDirty;
+}
+function eventsHtml() {
+  const rows = getWeatherEventRows();
+  const synced = hasWeatherSyncData();
+  const note = synced ? "" : `<div class="rcw-note">No synced forecast. Toggled events are assumed active for the whole window.</div>`;
+  const list = rows.map((r) => {
+    const seasons = r.seasons.join(" \xB7 ");
+    const itemOn = r.protectionItem && draftItems[r.protectionItem] != null ? draftItems[r.protectionItem] : r.protectedByItem;
+    const evOn = draftEvents[r.id] != null ? draftEvents[r.id] : r.on;
+    const prot = r.protectionItem ? `<div class="rcw-sub">${itemOn ? esc(r.protectionItem) + " placed - protected" : "No " + esc(r.protectionItem) + (evOn ? " - debuff applies" : "")}</div>` : "";
+    const lockMsg = r.locked ? `<div class="rcw-sub rcw-lock-msg">Only toggleable in ${esc(seasons)}.</div>` : "";
+    return `<div class="rcw-row guro-frame${r.locked ? " is-locked" : ""}">
+      <div class="rcw-ico">${eventIcon(r)}</div>
+      <div class="rcw-main">
+        <div class="rcw-name">${esc(r.name)} ${eventStatus(r)}</div>
+        <div class="rcw-sub">${esc(seasons)}</div>
+        ${prot}${lockMsg}
+        <div class="rcw-desc">${esc(r.note || "")}</div>
+      </div>
+      ${r.locked ? `<span class="rcw-lock" title="Not in season">\u{1F512}</span>` : `<input type="checkbox" class="rc-boost-check" data-rcw-event="${esc(r.id)}"${evOn ? " checked" : ""} aria-label="Toggle ${esc(r.name)}">`}
+    </div>`;
+  }).join("");
+  return note + list;
+}
+function itemsHtml() {
+  const rows = getWeatherItemRows();
+  const synced = hasWeatherSyncData();
+  const note = synced ? "" : `<div class="rcw-note">No synced farm. Toggle items manually to see their effect.</div>`;
+  const list = rows.map((r) => {
+    const on = draftItems[r.name] != null ? draftItems[r.name] : r.on;
+    const state = on ? r.synced ? "Placed on farm (synced)" : "Placed" : synced ? "Not placed" : "Off";
+    return `<div class="rcw-row guro-frame">
+      <div class="rcw-ico">${iconBig(r.name, "\u{1F9F0}")}</div>
+      <div class="rcw-main">
+        <div class="rcw-name">${esc(r.name)}</div>
+        <div class="rcw-sub">Covers ${esc(r.eventName)} \xB7 ${esc(state)}</div>
+      </div>
+      <input type="checkbox" class="rc-boost-check" data-rcw-item="${esc(r.name)}"${on ? " checked" : ""} aria-label="Toggle ${esc(r.name)}">
+    </div>`;
+  }).join("");
+  return note + list;
+}
+function bodyHtml() {
+  return tab === "items" ? itemsHtml() : eventsHtml();
+}
+function overlayHtml() {
+  return `<div class="rc-pop guro-frame" role="dialog" aria-modal="true" aria-label="Weather">
+    <div class="rc-pop-head"><div class="rc-pop-title">Weather</div><button type="button" class="rc-pop-close" data-rcw-close aria-label="Close">\xD7</button></div>
+    <div class="rcw-switch" role="tablist">
+      <button type="button" class="rcw-pick guro-frame${tab === "events" ? " is-on" : ""}" data-rcw-tab="events" role="tab">Weather Events</button>
+      <button type="button" class="rcw-pick guro-frame${tab === "items" ? " is-on" : ""}" data-rcw-tab="items" role="tab">Weather Items</button>
+    </div>
+    <div class="rcw-body" id="rcwBody">${bodyHtml()}</div>
+    <div class="rc-pop-foot"><div class="skill-save-bar${isDirty() ? " dirty" : ""}"><button type="button" class="skill-save-btn" id="rcwSaveBtn" data-rcw-save${isDirty() ? "" : " disabled"}>\u{1F4BE} Save Changes</button><div class="skill-save-note"${isDirty() ? "" : ' style="display:none;"'}>\u26A0\uFE0F You have unsaved weather changes \u2014 click Save to apply them.</div></div></div>
+  </div>`;
+}
+function rerender() {
+  if (!overlayEl) return;
+  const body = overlayEl.querySelector("#rcwBody");
+  const top = body ? body.scrollTop : 0;
+  overlayEl.innerHTML = overlayHtml();
+  const nb = overlayEl.querySelector("#rcwBody");
+  if (nb) nb.scrollTop = top;
+}
+function open() {
+  if (overlayEl) return;
+  initDraft();
+  overlayEl = document.createElement("div");
+  overlayEl.className = "rc-overlay";
+  overlayEl.innerHTML = overlayHtml();
+  document.body.appendChild(overlayEl);
+  document.body.classList.add("rc-no-scroll");
+}
+function close() {
+  if (!overlayEl) return;
+  overlayEl.remove();
+  overlayEl = null;
+  document.body.classList.remove("rc-no-scroll");
+}
+var saving = false;
+function save() {
+  if (saving || !isDirty()) return;
+  const btn = overlayEl && overlayEl.querySelector("#rcwSaveBtn");
+  if (!btn) return;
+  saving = true;
+  btn.classList.add("saving");
+  btn.classList.remove("saved");
+  btn.disabled = true;
+  btn.innerHTML = `<span class="skill-save-spinner"></span> Saving\u2026`;
+  setTimeout(() => {
+    applyDraft();
+    saving = false;
+    if (!overlayEl) return;
+    const b = overlayEl.querySelector("#rcwSaveBtn");
+    if (!b) return;
+    b.classList.remove("saving");
+    b.classList.add("saved");
+    b.innerHTML = "\u2705 Saved";
+    setTimeout(() => {
+      if (!overlayEl) return;
+      rerender();
+    }, 900);
+  }, 400);
+}
+function applyDraft() {
+  const items = getWeatherItemRows();
+  items.forEach((r) => {
+    if (draftItems[r.name] !== !!r.on) toggleWeatherItem(r.name);
+  });
+  getWeatherEventRows().forEach((r) => {
+    if (!r.locked && draftEvents[r.id] !== !!r.on) toggleWeatherEvent(r.id);
+  });
+}
+function onClick(e) {
+  const opener = e.target.closest && e.target.closest('[data-rc-open="weather"]');
+  if (opener) {
+    e.stopPropagation();
+    e.preventDefault();
+    open();
+    return;
+  }
+  if (!overlayEl) return;
+  if (e.target === overlayEl || e.target.closest("[data-rcw-close]")) {
+    close();
+    return;
+  }
+  if (e.target.closest("[data-rcw-save]")) {
+    save();
+    return;
+  }
+  if (saving) return;
+  const t = e.target.closest("[data-rcw-tab]");
+  if (t) {
+    tab = t.getAttribute("data-rcw-tab");
+    rerender();
+    return;
+  }
+  const ev = e.target.closest("[data-rcw-event]");
+  if (ev && !ev.disabled) {
+    const id = ev.getAttribute("data-rcw-event");
+    draftEvents[id] = !draftEvents[id];
+    rerender();
+    return;
+  }
+  const it = e.target.closest("[data-rcw-item]");
+  if (it) {
+    const name = it.getAttribute("data-rcw-item");
+    draftItems[name] = !draftItems[name];
+    rerender();
+  }
+}
+document.addEventListener("click", onClick, true);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && overlayEl) close();
+});
 
 // src/footer.js
 function initFooter() {
@@ -714,10 +945,10 @@ function mutantIconHtml(entry) {
   if (key) return `<img class="guro-reward-icon" src="${IMAGE_ICONS[key]}" alt="${escapeHtml(entry.name)}">`;
   return `<span class="guro-reward-emoji">${MUTANT_TYPE_EMOJI[entry.type] || "\u2728"}</span>`;
 }
-function buildFrame(bodyHtml) {
+function buildFrame(bodyHtml2) {
   return `<div class="guro-reward-outer" role="dialog" aria-modal="true">
     <button type="button" class="guro-reward-close" id="guroRewardCloseBtn" aria-label="Close"><img src="${ICON_DATA["close.png"]}" alt="Close"></button>
-    <div class="guro-reward-inner">${bodyHtml}</div>
+    <div class="guro-reward-inner">${bodyHtml2}</div>
   </div>`;
 }
 var MUTANT_BOOST_LABELS = {
@@ -945,10 +1176,10 @@ function finishBoot() {
     return;
   }
   let closed = false;
-  const close = () => {
+  const close2 = () => {
     if (closed) return;
     closed = true;
-    window.removeEventListener("guroFarmSaved", close);
+    window.removeEventListener("guroFarmSaved", close2);
     requestAnimationFrame(() => {
       loader.classList.add("hide");
       setTimeout(() => {
@@ -986,11 +1217,11 @@ function finishBoot() {
     return;
   }
   if (!hasSavedFarm) {
-    close();
+    close2();
     return;
   }
-  window.addEventListener("guroFarmSaved", close);
-  setTimeout(close, 4e3);
+  window.addEventListener("guroFarmSaved", close2);
+  setTimeout(close2, 4e3);
 }
 function initRewardBanner() {
   window.addEventListener("guroFarmSaved", () => {

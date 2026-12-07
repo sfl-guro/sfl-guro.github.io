@@ -103,7 +103,7 @@ function effectParts(b, ctx) {
   return parts;
 }
 
-function rowHtml(b, text, noteSkip) {
+export function rowHtml(b, text, noteSkip) {
   const locked = calc.isSeasonLocked(b);
   const active = calc.isBoostDraftActive(b.id);
   const mark = locked ? "🔒" : `<input type="checkbox" class="rc-boost-check" tabindex="-1" aria-hidden="true"${active ? " checked" : ""}>`;
@@ -138,7 +138,7 @@ export function boostsBySubjectHtml(opts) {
   const subjects = opts.subjects;
   const perSubject = subjects.map(s => ({
     subject: s,
-    list: opts.boosts.filter(b => opts.appliesTo(b, s))
+    list: opts.boosts.filter(b => !calc.isWeatherEventBoost(b) && opts.appliesTo(b, s))
   }));
   let html = "";
   let shared = [];

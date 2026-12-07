@@ -7,6 +7,7 @@ import "./prices.js";
 import "./storage.js";
 
 import "./inprogress.js";
+import "./rescalc_weather.js";
 
 import { initNav } from "./nav.js";
 

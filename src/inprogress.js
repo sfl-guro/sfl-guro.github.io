@@ -4,7 +4,7 @@ import { weatherModeNow, weatherLiveBegin, weatherLiveEnd } from "./calculator.j
 import { CONFIRM_ICON } from "./confirm_icon.js";
 
 import { computeHiveSchedule, makeFlowerReadyResolver, HIVE_FULL_RAW } from "./hive_schedule.js";
-import { weatherOn, weatherEvents, placementsOf as weatherPlacementsOf, itemUsedUntil, coveredByGuardian, WEATHER_ITEM_EVENTS, WEATHER_ITEM_RECIPES, windfallBonus, heavyRainsCropYield, unprotectedThreat, tornadoDisabledBuildings, isBuildingDisabled, greatFreezeLock } from "./weather.js";
+import { weatherOn, weatherEvents, weatherHoneyBonus, BEE_MIGRATION_HONEY, lureTier, placementsOf as weatherPlacementsOf, itemUsedUntil, coveredByGuardian, WEATHER_ITEM_EVENTS, WEATHER_ITEM_RECIPES, windfallBonus, heavyRainsCropYield, unprotectedThreat, tornadoDisabledBuildings, isBuildingDisabled, greatFreezeLock } from "./weather.js";
 
 import { findLivePriceForName, SFL_COMMUNITY_PROXY_BASE, SFL_NFT_PRICE_API, SFL_PROXY_BASE, computeRestockCost24h, cookingCostMode, cookingIngredientUnitCostCoins, fishSaltCostFlower, getActiveShrineDailyCostStable, getItemCostByName, getRestockGemCost, restocksForMode, getSpiceCostPerUseFlower, hasFreeSaltRakeCost, honeyCostFlowerForSpiceRack, marketItems, pickledVegCost, refinedSaltUnitCostFlower, saltCostFlowerForSpiceRack } from "./prices.js";
 
@@ -15,7 +15,7 @@ import { caveBuriedCounts } from "./cave_solver.js";
 
 import { POWER_SKILL_DEFS, farmPanelComputePowerSkillCards, farmPanelRenderPowerSkillCard } from "./power_skills.js";
 
-import { $, hiveClockText, cookFoodIcon, getBoostIcon, getIcon, renderAnimalCardProductDetailRow, renderAnimalYieldGroupsList, renderBeehiveListHtml, renderHiveStallFoldHtml, renderCardProductDetailRow, renderCostNetInfoTrigger, renderCrimstoneInstantMineBoostHtml, renderCrimstoneNodeYieldList, renderFarmPanelTabContent, renderFruitHarvestsLeftHtml, renderGoldInstantMineBoostHtml, renderNodeTierYieldList, renderOilNodeYieldList, renderPlantYieldNodeList, renderSaltNodeYieldList, renderSeaBlessedBoostHtml, renderTotalsBreakdown, renderTurnaroundBoostHtml } from "./ui.js";
+import { $, hiveClockText, cookFoodIcon, getBoostIcon, getBoostIconAnyFallback, getIcon, renderAnimalCardProductDetailRow, renderAnimalYieldGroupsList, renderBeehiveListHtml, renderHiveStallFoldHtml, renderCardProductDetailRow, renderCostNetInfoTrigger, renderCrimstoneInstantMineBoostHtml, renderCrimstoneNodeYieldList, renderFarmPanelTabContent, renderFruitHarvestsLeftHtml, renderGoldInstantMineBoostHtml, renderNodeTierYieldList, renderOilNodeYieldList, renderPlantYieldNodeList, renderSaltNodeYieldList, renderSeaBlessedBoostHtml, renderTotalsBreakdown, renderTurnaroundBoostHtml } from "./ui.js";
 import { potionTrackFromState, digStreakTrackFromState, farmSyncHasVipBeetleBonus, VIP_BEETLE_BONUS_CHANCE } from "./calculator.js";
 
 import { caveTrackFromState } from "./cave_track.js";
@@ -3233,6 +3233,24 @@ function farmPanelComputeInProgressRaw(json, opts) {
       const seed = v && FLOWER_SEEDS[v.seed];
       return seed ? seed.timeSec * 1e3 : null;
     });
+    let honeyWeather = null;
+    try {
+      const bonus = weatherHoneyBonus(g, weatherEvents(g), honeyNow);
+      if (bonus.amount > 0) {
+        const guardian = bonus.boostsUsed.find(n => n !== "Wildflower Lure") || null;
+        const lureOn = bonus.boostsUsed.includes("Wildflower Lure");
+        const base = guardian ? BEE_MIGRATION_HONEY.eventBlessed : BEE_MIGRATION_HONEY.event;
+        honeyWeather = {
+          total: bonus.amount,
+          base: base,
+          guardian: guardian,
+          lure: lureOn ? Math.round((bonus.amount - base) * 1e6) / 1e6 : 0,
+          tier: lureOn ? lureTier(g) : 0
+        };
+      }
+    } catch (e) {
+      honeyWeather = null;
+    }
     hiveEntries.forEach(([hiveId, hive], hiveIndex) => {
       const schedule = computeHiveSchedule(hive, honeyNow, flowerReadyAt);
       const produced = schedule.produced;
@@ -3248,6 +3266,7 @@ function farmPanelComputeInProgressRaw(json, opts) {
         hiveIndex: hiveIndex,
         hiveId: hiveId,
         willSwarm: hive.swarm === true,
+        honeyWeather: honeyWeather,
         isActualYield: true,
         ready: ready,
         remainingSec: remainingSec,
@@ -5655,6 +5674,7 @@ function farmPanelComputeInProgressOnce(json) {
     }
     let isHoneyCard = false;
     let honeyHiveDetails = null;
+    let honeyWeatherNow = null;
     let honeySwarmCount = 0;
     let honeyMaxPerFill = null;
     if (g.name === "Honey") {
@@ -5662,6 +5682,7 @@ function farmPanelComputeInProgressOnce(json) {
       const sortedHives = g.nodes.slice().sort((a, b) => (a.hiveIndex ?? 0) - (b.hiveIndex ?? 0));
       honeyMaxPerFill = sortedHives.length && typeof sortedHives[0].maxHoneyPerFill === "number" ? sortedHives[0].maxHoneyPerFill : null;
       honeySwarmCount = sortedHives.filter(n => n.willSwarm === true).length;
+      honeyWeatherNow = sortedHives.length ? sortedHives[0].honeyWeather || null : null;
       honeyHiveDetails = sortedHives.map((n, i) => ({
         label: `Beehive ${i + 1}`,
         currentQty: typeof n.qty === "number" ? n.qty : 0,
@@ -5697,6 +5718,7 @@ function farmPanelComputeInProgressOnce(json) {
       seaBlessedChain: seaBlessedChainInfo,
       moneyTreeBonus: moneyTreeBonus,
       isHoneyCard: isHoneyCard,
+      honeyWeather: honeyWeatherNow,
       honeyHiveDetails: honeyHiveDetails,
       honeySwarmCount: honeySwarmCount,
       honeyMaxPerFill: honeyMaxPerFill,
@@ -6767,7 +6789,24 @@ function farmPanelRenderNodeYieldBoostList(row, summary, produceIcon) {
     const savedNote = secondsSaved != null ? ` <span class="boost-total-value">-${farmPanelFormatSpiceDuration(secondsSaved)}</span>` : "";
     return `<div class="boost-applied-row is-time">${boostIcon}<b>${escapeHtml(b.name)}</b> <span class="boost-mult-note">(-${fmt(pct)}% cycle time)</span>${savedNote}</div>`;
   });
-  const sections = [ [ "YIELD", yieldHtmlParts ], [ "TIME REDUCTION", timeHtmlParts ] ].filter(([, parts]) => parts.length);
+  const speedHtmlParts = [];
+  const swarmHtmlParts = [];
+  const hiveBoosts = row.isHoneyCard ? getActiveBoostsForHive() : [];
+  const hiveNum = v => (Math.round(v * 100) / 100).toString();
+  hiveBoosts.forEach(b => {
+    const line = (cls, text) => `<div class="boost-applied-row ${cls}">${getBoostIconAnyFallback(b.name)}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">${text}</span></div>`;
+    if (b.honeyYieldAdd && !(summary || []).some(x => x.name === b.name)) yieldHtmlParts.push(line("is-yield", `${b.honeyYieldAdd > 0 ? "+" : ""}${hiveNum(b.honeyYieldAdd)} honey`));
+    if (b.speedAdd && !seenTime.has(b.name)) speedHtmlParts.push(line("is-time", `${b.speedAdd > 0 ? "+" : ""}${hiveNum(b.speedAdd)} speed`));
+    if (b.swarmChanceAdd) swarmHtmlParts.push(line("is-yield", `+${hiveNum(b.swarmChanceAdd * 100)}% swarm chance`));
+    if (b.swarmChanceMult) swarmHtmlParts.push(line("is-yield", `×${b.swarmChanceMult} swarm chance`));
+  });
+  const hw = row.isHoneyCard ? row.honeyWeather : null;
+  if (hw) {
+    const guardianNote = hw.guardian ? ` <span class="boost-mult-note">(blessed by ${getBoostIcon(hw.guardian)}${escapeHtml(hw.guardian)})</span>` : "";
+    speedHtmlParts.push(`<div class="boost-applied-row is-time">${getBoostIconAnyFallback("Bee Migration")}<b>Bee Migration</b>${guardianNote} <span class="boost-total-value">+${fmt(hw.base)} speed</span></div>`);
+    if (hw.lure > 0) speedHtmlParts.push(`<div class="boost-applied-row is-time">${getBoostIconAnyFallback("Wildflower Lure")}<b>Wildflower Lure</b> <span class="boost-mult-note">(Tier ${hw.tier}${hw.guardian ? ", ×1.5 by the Guardian" : ""})</span> <span class="boost-total-value">+${fmt(hw.lure)} speed</span></div>`);
+  }
+  const sections = [ [ "YIELD", yieldHtmlParts ], [ "TIME REDUCTION", timeHtmlParts ], [ "SPEED", speedHtmlParts ], [ "SWARM", swarmHtmlParts ] ].filter(([, parts]) => parts.length);
   if (!sections.length) return "";
   const sectionsHtml = sections.map(([label, parts]) => `<div class="lib-section-title" style="margin-top:10px;">${label}</div>${parts.join("")}`).join("");
   return `<div class="section-badge is-boost-label">⚡ Applied Boost</div>${sectionsHtml}`;
