@@ -387,6 +387,16 @@ function appliedBoostHtml(row) {
       if (p[k].length) groups[k].push(`<div class="rc-boost-row">${ui.getBoostIconSkillFallback(b.name)}<span class="rc-boost-name">${esc(b.name)}</span><span class="rc-boost-eff">${esc(p[k].join(", "))}</span></div>`);
     });
   });
+  calc.getGuardianCropNotes(row.activeBoosts).forEach(n => {
+    const cap = v => v.charAt(0).toUpperCase() + v.slice(1);
+    const covered = n.share > 0;
+    const names = covered ? n.guardians : n.selected;
+    const pct = n.share >= 0.9995 ? "all" : `${n2(n.share * 100)}%`;
+    const text = covered ? `boosts ${n.event} (${pct} of the event)` : `not covering ${n.event} (it only happens in ${n.seasons.map(cap).join(", ")})`;
+    names.forEach(name => {
+      groups[n.kind].push(`<div class="rc-boost-row">${ui.getBoostIconSkillFallback(name)}<span class="rc-boost-name">${esc(name)}</span><span class="rc-boost-eff">${esc(text)}</span></div>`);
+    });
+  });
   const section = (label, items) => items.length ? `<div class="rc-boost-group"><div class="rc-boost-label">${label}</div>${items.join("")}</div>` : "";
   const body = section("Yield Boost", groups.yield) + section("Time Boost", groups.time) + section("Cost Boost", groups.cost);
   return `<div class="rc-group"><div class="rc-comp-sub">Applied Boost</div>${body || `<div class="rc-boost-none">No boost applied</div>`}</div>`;

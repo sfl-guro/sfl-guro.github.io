@@ -2,7 +2,7 @@ import {
   api,
   initNav,
   initRouter
-} from "./chunk.AKT4CYLY.js";
+} from "./chunk.G35KAHLB.js";
 import {
   initGemPacks
 } from "./chunk.F7REBWYF.js";
@@ -43,7 +43,7 @@ import {
   toast,
   toggleWeatherEvent,
   toggleWeatherItem
-} from "./chunk.U35J4B6P.js";
+} from "./chunk.4TIDLJ2Q.js";
 import "./chunk.XKJMJZUJ.js";
 import "./chunk.LPEVZJ4B.js";
 import "./chunk.D3PHX6VZ.js";
@@ -230,9 +230,13 @@ function applyDraft() {
   items.forEach((r) => {
     if (draftItems[r.name] !== !!r.on) toggleWeatherItem(r.name);
   });
-  getWeatherEventRows().forEach((r) => {
-    if (!r.locked && draftEvents[r.id] !== !!r.on) toggleWeatherEvent(r.id);
-  });
+  const current = (id) => {
+    const row = getWeatherEventRows().find((r) => r.id === id);
+    return !!(row && row.on);
+  };
+  const ids = getWeatherEventRows().filter((r) => !r.locked).map((r) => r.id);
+  ids.filter((id) => !draftEvents[id] && current(id)).forEach((id) => toggleWeatherEvent(id));
+  ids.filter((id) => draftEvents[id] && !current(id)).forEach((id) => toggleWeatherEvent(id));
 }
 function onClick(e) {
   const opener = e.target.closest && e.target.closest('[data-rc-open="weather"]');
@@ -261,7 +265,11 @@ function onClick(e) {
   const ev = e.target.closest("[data-rcw-event]");
   if (ev && !ev.disabled) {
     const id = ev.getAttribute("data-rcw-event");
-    draftEvents[id] = !draftEvents[id];
+    const turnOn = !draftEvents[id];
+    Object.keys(draftEvents).forEach((k) => {
+      draftEvents[k] = false;
+    });
+    draftEvents[id] = turnOn;
     rerender();
     return;
   }

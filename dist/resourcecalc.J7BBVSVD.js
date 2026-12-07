@@ -126,6 +126,7 @@ import {
   getFruitSeedFertCoins,
   getGreenhouseCount,
   getGreenhouseSeedCoins,
+  getGuardianCropNotes,
   getHiveCount,
   getIcon,
   getInstantRegrowChance,
@@ -255,7 +256,7 @@ import {
   unmountBeetlesCalculator,
   updateCalcSummary,
   updateSkillSaveBarState
-} from "./chunk.U35J4B6P.js";
+} from "./chunk.4TIDLJ2Q.js";
 import "./chunk.XKJMJZUJ.js";
 import "./chunk.LPEVZJ4B.js";
 import "./chunk.D3PHX6VZ.js";
@@ -766,6 +767,16 @@ function appliedBoostHtml(row) {
     const p = effectParts2(b, row.name);
     ["yield", "time", "cost"].forEach((k) => {
       if (p[k].length) groups[k].push(`<div class="rc-boost-row">${getBoostIconSkillFallback(b.name)}<span class="rc-boost-name">${esc2(b.name)}</span><span class="rc-boost-eff">${esc2(p[k].join(", "))}</span></div>`);
+    });
+  });
+  getGuardianCropNotes(row.activeBoosts).forEach((n) => {
+    const cap = (v) => v.charAt(0).toUpperCase() + v.slice(1);
+    const covered = n.share > 0;
+    const names = covered ? n.guardians : n.selected;
+    const pct = n.share >= 0.9995 ? "all" : `${n22(n.share * 100)}%`;
+    const text = covered ? `boosts ${n.event} (${pct} of the event)` : `not covering ${n.event} (it only happens in ${n.seasons.map(cap).join(", ")})`;
+    names.forEach((name) => {
+      groups[n.kind].push(`<div class="rc-boost-row">${getBoostIconSkillFallback(name)}<span class="rc-boost-name">${esc2(name)}</span><span class="rc-boost-eff">${esc2(text)}</span></div>`);
     });
   });
   const section = (label, items) => items.length ? `<div class="rc-boost-group"><div class="rc-boost-label">${label}</div>${items.join("")}</div>` : "";

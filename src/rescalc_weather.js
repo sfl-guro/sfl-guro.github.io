@@ -196,9 +196,13 @@ function applyDraft() {
   items.forEach(r => {
     if (draftItems[r.name] !== !!r.on) calc.toggleWeatherItem(r.name);
   });
-  calc.getWeatherEventRows().forEach(r => {
-    if (!r.locked && draftEvents[r.id] !== !!r.on) calc.toggleWeatherEvent(r.id);
-  });
+  const current = id => {
+    const row = calc.getWeatherEventRows().find(r => r.id === id);
+    return !!(row && row.on);
+  };
+  const ids = calc.getWeatherEventRows().filter(r => !r.locked).map(r => r.id);
+  ids.filter(id => !draftEvents[id] && current(id)).forEach(id => calc.toggleWeatherEvent(id));
+  ids.filter(id => draftEvents[id] && !current(id)).forEach(id => calc.toggleWeatherEvent(id));
 }
 
 function onClick(e) {
@@ -228,7 +232,11 @@ function onClick(e) {
   const ev = e.target.closest("[data-rcw-event]");
   if (ev && !ev.disabled) {
     const id = ev.getAttribute("data-rcw-event");
-    draftEvents[id] = !draftEvents[id];
+    const turnOn = !draftEvents[id];
+    Object.keys(draftEvents).forEach(k => {
+      draftEvents[k] = false;
+    });
+    draftEvents[id] = turnOn;
     rerender();
     return;
   }

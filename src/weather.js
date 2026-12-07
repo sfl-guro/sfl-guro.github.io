@@ -632,7 +632,10 @@ export function weatherPlanAverages(g) {
     if (!meta) return;
     const dur = e.endAt - e.startAt;
     const guardian = seasonGuardianAt(e.startAt);
-    const blessed = !!guardian && placedNow(g, guardian);
+    const eventSeasons = meta.seasons || [];
+    const pickedSeason = eventSeasons.find(season => !!guardianSelections[GUARDIAN_BY_SEASON[season]]);
+    const pickedGuardian = pickedSeason ? GUARDIAN_BY_SEASON[pickedSeason] : undefined;
+    const blessed = (!!guardian && placedNow(g, guardian)) || !!pickedGuardian;
     const itemName = WEATHER_ITEM_BY_EVENT[e.name];
     const covered = meta.kind === "threat" && (blessed || !!itemName && placedNow(g, itemName));
     const entry = out[e.name] || (out[e.name] = {
@@ -653,9 +656,18 @@ export function weatherPlanAverages(g) {
       entry.lureSum += lureAdd * dur;
     }
     if (!covered) entry.fraction += dur / span;
+    entry.blessedSum = (entry.blessedSum || 0) + (blessed ? dur : 0);
+    entry.seasons = entry.seasons || [];
+    entry.guardians = entry.guardians || [];
+    eventSeasons.forEach(season => {
+      if (!entry.seasons.includes(season)) entry.seasons.push(season);
+    });
+    const blessingGuardian = guardian && placedNow(g, guardian) ? guardian : pickedGuardian;
+    if (blessed && blessingGuardian && !entry.guardians.includes(blessingGuardian)) entry.guardians.push(blessingGuardian);
     entry.durSum += dur;
     entry.valueSum += value * dur;
     entry.value = entry.valueSum / entry.durSum;
+    entry.blessedShare = entry.blessedSum / entry.durSum;
     entry.lureValue = entry.lureSum / entry.durSum;
   });
   return out;
