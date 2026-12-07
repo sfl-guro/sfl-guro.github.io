@@ -983,6 +983,8 @@ __export(calculator_exports, {
   weatherClothNow: () => weatherClothNow,
   weatherDestructionSync: () => weatherDestructionSync,
   weatherFrenzyNow: () => weatherFrenzyNow,
+  weatherLiveBegin: () => weatherLiveBegin,
+  weatherLiveEnd: () => weatherLiveEnd,
   weatherModeNow: () => weatherModeNow,
   weatherPlanFraction: () => weatherPlanFraction,
   weatherPlanValue: () => weatherPlanValue,
@@ -2193,6 +2195,58 @@ var WEATHER_ITEM_BY_EVENT = Object.keys(WEATHER_ITEM_EVENTS).reduce((acc, item) 
   acc[WEATHER_ITEM_EVENTS[item]] = item;
   return acc;
 }, {});
+var WEATHER_ITEM_RECIPES = {
+  Sandbag: {
+    ingredients: {
+      Sand: 10,
+      Leather: 2
+    }
+  },
+  Balk: {
+    ingredients: {
+      Wood: 10,
+      Leather: 2
+    }
+  },
+  "Pest Smoker": {
+    ingredients: {
+      Wood: 30,
+      Feather: 30
+    },
+    choice: {
+      "Green Beetle": 8,
+      "Blue Beetle": 6,
+      "Pink Beetle": 4,
+      "Amber Beetle": 2
+    }
+  },
+  "Thaw Stone": {
+    ingredients: {
+      "Pig Bristles": 25,
+      Stone: 5,
+      "Merino Wool": 10
+    }
+  },
+  "Merino Wool Insulation": {
+    ingredients: {
+      "Pig Bristles": 25,
+      "Merino Wool": 10
+    }
+  },
+  "Shade Cloth": {
+    ingredients: {
+      "Pig Bristles": 25,
+      "Merino Wool": 10
+    }
+  },
+  "Wildflower Lure": {
+    ingredients: {
+      Honey: 5,
+      "Green Beetle": 5
+    },
+    choice: "ANY_FLOWER"
+  }
+};
 var LURE_FLOWER_TIERS = { "Red Pansy": 1, "Yellow Pansy": 1, "Purple Pansy": 2, "White Pansy": 2, "Blue Pansy": 1, "Red Cosmos": 4, "Yellow Cosmos": 1, "Purple Cosmos": 1, "White Cosmos": 4, "Blue Cosmos": 1, "Prism Petal": 4, "Red Balloon Flower": 1, "Yellow Balloon Flower": 4, "Purple Balloon Flower": 4, "White Balloon Flower": 3, "Blue Balloon Flower": 1, "Red Daffodil": 2, "Yellow Daffodil": 4, "Purple Daffodil": 1, "White Daffodil": 2, "Blue Daffodil": 4, "Celestial Frostbloom": 3, "Red Carnation": 4, "Yellow Carnation": 3, "Purple Carnation": 3, "White Carnation": 3, "Blue Carnation": 4, "Red Lotus": 3, "Yellow Lotus": 3, "Purple Lotus": 4, "White Lotus": 3, "Blue Lotus": 4, "Primula Enigma": 4, "Red Edelweiss": 2, "Yellow Edelweiss": 2, "Purple Edelweiss": 2, "White Edelweiss": 3, "Blue Edelweiss": 3, "Red Gladiolus": 3, "Yellow Gladiolus": 2, "Purple Gladiolus": 2, "White Gladiolus": 3, "Blue Gladiolus": 2, "Red Lavender": 2, "Yellow Lavender": 3, "Purple Lavender": 3, "White Lavender": 2, "Blue Lavender": 3, "Red Clover": 3, "Yellow Clover": 2, "Purple Clover": 3, "White Clover": 3, "Blue Clover": 2 };
 var SUN_SHOWER_SPEED = {
   base: 1.3,
@@ -3463,6 +3517,7 @@ __export(ui_exports, {
   renderGunterShop: () => renderGunterShop,
   renderGunterShopPage: () => renderGunterShopPage,
   renderGuroBumpkin: () => renderGuroBumpkin,
+  renderHiveStallFoldHtml: () => renderHiveStallFoldHtml,
   renderHoneyList: () => renderHoneyList,
   renderLeaderboardPage: () => renderLeaderboardPage,
   renderLibraryLists: () => renderLibraryLists,
@@ -16788,6 +16843,32 @@ function hiveClockText(ms) {
 function hiveCountdownText(sec) {
   return foldClock(sec);
 }
+var HIVE_PILL_NOTES = {
+  stall: "Stalls: the flower attached to this hive finishes growing before the hive is full. A hive only makes honey while its flower is attached and growing, so production stops at the time shown until you attach another flower.",
+  none: "No flower: nothing is attached to this hive, so it is not making honey. Attach a flower to start it."
+};
+document.addEventListener("click", (e) => {
+  const pill = e.target && e.target.closest ? e.target.closest(".hive-time-pill[data-hive-note]") : null;
+  if (!pill) return;
+  const hiveRow = pill.closest(".hive-row");
+  if (!hiveRow) return;
+  const row3 = hiveRow;
+  const next = row3.nextElementSibling;
+  if (next && next.classList.contains("hive-pill-note")) {
+    next.remove();
+    return;
+  }
+  const note = document.createElement("div");
+  note.className = "hive-pill-note";
+  note.style.cssText = "font-size:12px;line-height:1.4;padding:6px 8px;margin:2px 0 6px;border:2px solid currentColor;opacity:.9;";
+  note.textContent = HIVE_PILL_NOTES[pill.getAttribute("data-hive-note")] || "";
+  row3.insertAdjacentElement("afterend", note);
+});
+function renderHiveStallFoldHtml(honeyHiveDetails) {
+  if (!honeyHiveDetails || !honeyHiveDetails.length) return "";
+  const beehiveIcon = getIcon("Beehive");
+  return honeyHiveDetails.filter((h) => h.stallAtMs != null && h.remainingSec == null && !(h.ready || h.fillPct >= 100)).map((h) => `<div class="hive-stall-row" style="display:flex;align-items:center;gap:6px;margin:4px 0 0;font-size:12px;font-weight:700;"><span class="hive-stall-ico" style="display:inline-flex;flex:0 0 auto;">${beehiveIcon}</span><span>${escapeHtml(h.label || "Beehive")} will stop producing at ${escapeHtml(hiveClockText(h.stallAtMs))}</span></div>`).join("");
+}
 function renderBeehiveListHtml(honeyHiveDetails) {
   if (!honeyHiveDetails || !honeyHiveDetails.length) return "";
   const beehiveIcon = getIcon("Beehive");
@@ -16801,9 +16882,9 @@ function renderBeehiveListHtml(honeyHiveDetails) {
       const idleTitle = h.idleSec > 60 ? ` title="Includes ${escapeHtml(hiveCountdownText(h.idleSec))} with no flower attached. The game queues this hive's next flower after another hive frees it up, so it can take longer than 24h."` : "";
       timeHtml = `<span class="hive-time-pill guro-frame farm-countdown"${idleTitle} data-base="${h.remainingSec}">${hiveCountdownText(h.remainingSec)}</span>${h.readyAtMs != null ? `<span class="hive-time-clock">${hiveClockText(h.readyAtMs)}</span>` : ""}`;
     } else if (h.stallAtMs != null) {
-      timeHtml = `<span class="hive-time-pill guro-frame is-idle" title="The attached flower runs out before this hive is full. It needs another flower.">Stalls</span><span class="hive-time-clock">${hiveClockText(h.stallAtMs)}</span>`;
+      timeHtml = `<span class="hive-time-pill guro-frame is-idle" data-hive-note="stall" style="cursor:pointer;" title="The attached flower runs out before this hive is full. It needs another flower.">Stalls</span><span class="hive-time-clock">${hiveClockText(h.stallAtMs)}</span>`;
     } else {
-      timeHtml = `<span class="hive-time-pill guro-frame is-idle">No flower</span>`;
+      timeHtml = `<span class="hive-time-pill guro-frame is-idle" data-hive-note="none" style="cursor:pointer;">No flower</span>`;
     }
     return `<div class="hive-row"><div class="hive-main"><span class="hive-jar">${beehiveIcon}</span><div class="hive-info"><div class="hive-line"><span class="hive-qty">+${(Math.floor(h.currentQty * 100) / 100).toFixed(2)}</span>${honeyIcon}<span class="hive-pct">${(Math.floor(h.fillPct * 100 + 1e-7) / 100).toFixed(2)}%</span></div>${swarmHtml}</div></div><div class="hive-time">${timeHtml}</div></div>`;
   }).join("");
@@ -32717,19 +32798,20 @@ function appliedBoostHtml2(row3) {
   row3.limitParts.forEach((p) => rows.push(boostRow2(p.name, `+${fishDigFmt(p.add)} daily reels`)));
   let frenzyFlat = 0;
   row3.skillBoosts.forEach((b) => {
-    if (row3.frenzy && b.name === "Frenzied Fish" && day.casts > 0) {
+    if (row3.frenzy && b.name === "Frenzied Fish" && (day.casts > 0 || row3.frenzyChance != null)) {
       const rankIdx = Math.min(b.level, 3) - 1;
       const flat = row3.frenzyChance != null ? FRENZIED_FISH_WEATHER_RANKS.flat[rankIdx] : FRENZIED_FISH_FLAT[rankIdx];
       const crit = row3.frenzyChance != null ? FRENZIED_FISH_WEATHER_RANKS.crit[rankIdx] : 0;
       const qty = flat * row3.fishReels;
       frenzyFlat += qty;
       if (qty > 0) rows.push(boostRow2(b.name, `+${fishDigFmt(qty)} fish`));
+      else if (row3.frenzyChance != null) rows.push(boostRow2(b.name, flat > 0 ? `+${fishDigFmt(flat)} fish per reel during Fish Frenzy` : `${crit}% chance +1 fish during Fish Frenzy`));
       else rows.push(boostRow2(b.name, b.text));
     } else {
       rows.push(boostRow2(b.name, b.text));
     }
   });
-  if (row3.frenzy && day.casts > 0) {
+  if (row3.frenzy && (day.casts > 0 || row3.frenzyChance != null)) {
     if (row3.frenzyChance != null) {
       rows.push(boostRow2(row3.frenzyGuardian || "Fish Frenzy", `${row3.frenzyChance}% chance +1 fish`, "Fish Frenzy"));
     } else {
@@ -32777,7 +32859,9 @@ function totalsHtml(row3) {
   return `<div class="dig-totals">${line("Reels Left", `${fishDigFmt(row3.reelsLeft)} <small>(${fishDigFmt(row3.attempts)}/${fishDigFmt(cap)} used)</small>`, "")}${line("Fish Value", pairText(row3.fishCoins), "")}${line("Treasure Value", pairText(row3.treasureCoins), "")}${line("Total Gross", pairText(grossCoins), "")}${line("Rods Used", rodsQty, "", rodNote)}${line("Tool Cost", pairText(row3.toolCost), "", rodNote)}${line("Net", `${net > 0 ? "+" : ""}${pairText(net)}`, (net > 0 ? "is-profit" : net < 0 ? "is-loss" : "") + " dig-total-net")}</div>`;
 }
 function farmPanelRenderFishingCard(row3, expanded) {
-  const badgeHtml = row3.isReady ? `<span class="harvest-badge is-ready">\u{1F7E2} ${fishDigFmt(row3.reelsLeft)} reels left</span>` : `<span class="harvest-badge is-growing">\u23F3 No reels left</span>`;
+  const frenzyIcon = row3.frenzyChance != null ? getBoostIcon("Fish Frenzy") : "";
+  const frenzyBadgeHtml = row3.frenzyChance != null ? `<span class="harvest-badge" style="background:rgba(255,196,0,0.18);color:#8a6300;">${frenzyIcon || "\u{1F41F}"} Fish Frenzy active</span>` : "";
+  const badgeHtml = (row3.isReady ? `<span class="harvest-badge is-ready">\u{1F7E2} ${fishDigFmt(row3.reelsLeft)} reels left</span>` : `<span class="harvest-badge is-growing">\u23F3 No reels left</span>`) + frenzyBadgeHtml;
   const fishHtml = row3.fishRows.length ? row3.fishRows.map(fishRowHtml).join("") : `<div class="fh-empty">No fish caught yet.</div>`;
   const treasureHtml = row3.treasureRows.length ? row3.treasureRows.map(treasureRowHtml).join("") : `<div class="fh-empty">No treasures caught yet.</div>`;
   const noteHtml = row3.tracked ? "" : `<div class="fh-empty">Catches are counted from your first sync. Sync again after fishing to see them here.</div>`;
@@ -33043,6 +33127,10 @@ function farmPanelCardCatalog() {
       label: "Fishing",
       icon: fishingMiniIconHtml(16)
     }, {
+      id: "weatherItems",
+      label: "Weather Items",
+      icon: getBoostIcon("Sandbag")
+    }, {
       id: "caveMerchant",
       label: "Cave Merchant",
       icon: caveMerchantMiniIconHtml(16)
@@ -33101,6 +33189,7 @@ function farmPanelRowCardKey(row3) {
   else if (row3.isFloatingIslandCard) id = "floating";
   else if (row3.isFishingCard) id = "fishing";
   else if (row3.isCaveMerchantCard) id = "caveMerchant";
+  else if (row3.isWeatherItemsCard) id = "weatherItems";
   return `${cat}:${id}`;
 }
 function farmPanelRowVisible(row3) {
@@ -36934,7 +37023,7 @@ function fpLimitedScopeOfRow(row3) {
   if (!row3) return "";
   if (row3.isCropMachineCard) return "cropmachine";
   if (row3.isAnimalMerged) return String(row3.typeKey || "").toLowerCase();
-  if (row3.isComposterCard || row3.isHoneyCard || row3.isCookingCard || row3.isMycoCard || row3.isMushroomCard || row3.isPeteQuestCard || row3.isFloatingIslandCard || row3.isFishingCard || row3.isCaveMerchantCard || row3.isPowerSkillCard || row3.isSkillResetCard) return "";
+  if (row3.isComposterCard || row3.isHoneyCard || row3.isCookingCard || row3.isMycoCard || row3.isMushroomCard || row3.isPeteQuestCard || row3.isFloatingIslandCard || row3.isFishingCard || row3.isCaveMerchantCard || row3.isPowerSkillCard || row3.isSkillResetCard || row3.isWeatherItemsCard) return "";
   const name = row3.name;
   if (name === "Wood") return "wood";
   if (name === "Oil") return "oil";
@@ -37906,10 +37995,15 @@ function farmPanelComputeInProgress(json) {
   fpLimitedEffective = {};
   fpLimitedEntries = {};
   let cards = [];
-  for (let pass = 0; pass < 3; pass++) {
-    fpLimitedJobs = {};
-    cards = farmPanelComputeInProgressOnce(json);
-    if (!fpLimitedResolve(json)) break;
+  const liveSnap = weatherLiveBegin();
+  try {
+    for (let pass = 0; pass < 3; pass++) {
+      fpLimitedJobs = {};
+      cards = farmPanelComputeInProgressOnce(json);
+      if (!fpLimitedResolve(json)) break;
+    }
+  } finally {
+    weatherLiveEnd(liveSnap);
   }
   return cards;
 }
@@ -38280,6 +38374,8 @@ function farmPanelComputeInProgressOnce(json) {
   if (fishingCard) allCards.push(fishingCard);
   const caveMerchantCard = farmPanelComputeCaveMerchantCard(json);
   if (caveMerchantCard) allCards.push(caveMerchantCard);
+  const weatherItemsCard = farmPanelComputeWeatherItemsCard(json);
+  if (weatherItemsCard) allCards.push(weatherItemsCard);
   farmPanelComputePowerSkillCards(json).forEach((card2) => allCards.push(card2));
   const skillResetCard = farmPanelComputeSkillResetCard(json);
   if (skillResetCard) allCards.push(skillResetCard);
@@ -38853,6 +38949,141 @@ function farmPanelRenderCropMachineCard(row3) {
     </div>
   </div>`;
 }
+var WEATHER_EVENT_LABELS = {
+  flood: "Flood",
+  tornado: "Tornado",
+  insectPlague: "Insect Plague",
+  greatFreeze: "Great Freeze",
+  heavyRains: "Heavy Rains",
+  sunshower: "Sunshower",
+  beeMigration: "Bee Migration"
+};
+function farmPanelComputeWeatherItemsCard(json) {
+  try {
+    const g = farmSyncExtractGameState(json);
+    const now = Date.now();
+    if (!weatherOn(g, now)) return null;
+    const events = weatherEvents(g);
+    const inventory = g && g.inventory ? g.inventory : {};
+    const items = Object.keys(WEATHER_ITEM_EVENTS).map((item) => {
+      const eventName = WEATHER_ITEM_EVENTS[item];
+      const placed = placementsOf(g, item).filter((p) => !!p.coordinates);
+      const upcoming = events.filter((e) => e.name === eventName && e.startAt > now).sort((a, b) => a.startAt - b.startAt)[0] || null;
+      const current = events.find((e) => e.name === eventName && e.startAt <= now && now < e.endAt) || null;
+      let state2 = "missing";
+      let endsAt = null;
+      if (placed.length) {
+        const greyed = placed.every((p) => {
+          const used = itemUsedUntil(g, item, p, events, now);
+          return used !== void 0 && used <= now;
+        });
+        if (greyed) state2 = "used";
+        else if (current && !coveredByGuardian(g, current) && placed.some((p) => {
+          const used = itemUsedUntil(g, item, p, events, now);
+          return used === void 0 || used === current.endAt;
+        })) {
+          state2 = "covering";
+          endsAt = current.endAt;
+        } else state2 = "ready";
+      }
+      const recipe = WEATHER_ITEM_RECIPES[item] || {};
+      const ingredients = Object.keys(recipe.ingredients || {}).map((name) => ({
+        name,
+        need: recipe.ingredients[name],
+        have: Math.floor(Number(inventory[name] || 0))
+      }));
+      const choices = recipe.choice && typeof recipe.choice === "object" ? Object.keys(recipe.choice).map((name) => ({
+        name,
+        need: recipe.choice[name],
+        have: Math.floor(Number(inventory[name] || 0))
+      })) : [];
+      const eventForLength = current || upcoming;
+      return {
+        item,
+        eventName,
+        eventLabel: WEATHER_EVENT_LABELS[eventName] || eventName,
+        state: state2,
+        endsAt,
+        endsInSec: endsAt ? Math.max(0, (endsAt - now) / 1e3) : null,
+        nextStartInSec: upcoming ? Math.max(0, (upcoming.startAt - now) / 1e3) : null,
+        guardianCovers: !!(upcoming && coveredByGuardian(g, upcoming)),
+        ingredients,
+        choices,
+        anyFlower: recipe.choice === "ANY_FLOWER",
+        eventDurSec: eventForLength ? (eventForLength.endAt - eventForLength.startAt) / 1e3 : null,
+        placedCount: placed.length
+      };
+    });
+    return {
+      isWeatherItemsCard: true,
+      name: "Weather Items",
+      profit: 0,
+      items,
+      needCount: items.filter((x) => x.state === "used" || x.state === "missing").length,
+      activeCount: items.filter((x) => x.state === "covering").length
+    };
+  } catch (e) {
+    return null;
+  }
+}
+function farmPanelWeatherItemStateText(it) {
+  if (it.state === "used") return `Used on ${it.eventLabel}`;
+  if (it.state === "missing") return "Not placed";
+  if (it.state === "covering") return `Covering ${it.eventLabel}`;
+  return `Ready for ${it.eventLabel}`;
+}
+function farmPanelWeatherDurationText(sec) {
+  if (sec == null) return "";
+  const days = sec / 86400;
+  if (days >= 1 && Math.abs(days - Math.round(days)) < 0.05) return `${Math.round(days)} day${Math.round(days) === 1 ? "" : "s"}`;
+  return foldClock(sec);
+}
+function farmPanelWeatherItemTimeHtml(it) {
+  const lasts = it.eventDurSec != null ? ` \xB7 ${it.eventLabel} lasts ${farmPanelWeatherDurationText(it.eventDurSec)}` : "";
+  if (it.state === "covering" && it.endsInSec != null) return `<span class="fp-wi-time">effect ends in <span class="farm-countdown" data-base="${it.endsInSec}">${foldClock(it.endsInSec)}</span>${lasts}</span>`;
+  if (it.nextStartInSec != null) {
+    const lead = it.state === "ready" ? `${it.eventLabel} starts in` : it.state === "missing" ? `place before ${it.eventLabel} starts in` : `renew before ${it.eventLabel} starts in`;
+    return `<span class="fp-wi-time">${lead} <span class="farm-countdown" data-base="${it.nextStartInSec}">${foldClock(it.nextStartInSec)}</span>${lasts}${it.guardianCovers ? " \xB7 Guardian covers it" : ""}</span>`;
+  }
+  return `<span class="fp-wi-time">no ${escapeHtml(it.eventLabel)} in the forecast</span>`;
+}
+function farmPanelWeatherItemLineHtml(it, compact) {
+  const chip = (name, have, need) => `<span class="fp-wi-chip${have >= need ? "" : " is-short"}" title="${escapeHtml(name)}" style="display:inline-flex;align-items:center;gap:2px;">${getIcon(name)}<span>${have}/${need}</span></span>`;
+  const choiceHtml = it.choices.length ? `<span class="fp-wi-choice" style="display:inline-flex;gap:3px;margin-left:4px;padding-left:4px;border-left:2px solid currentColor;">${it.choices.map((c) => chip(c.name, c.have, c.need)).join("")}</span>` : it.anyFlower ? `<span class="fp-wi-choice" title="Any flower" style="display:inline-flex;align-items:center;gap:2px;margin-left:4px;padding-left:4px;border-left:2px solid currentColor;">${getIcon("Red Pansy")}<span>1</span></span>` : "";
+  const recipeHtml = compact ? "" : `<div class="fp-wi-recipe" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:2px;">${it.ingredients.map((i) => chip(i.name, i.have, i.need)).join("")}${choiceHtml}</div>`;
+  return `<div class="fp-wi-row" style="display:flex;align-items:flex-start;gap:6px;margin:4px 0 0;font-size:12px;"><span style="flex:0 0 auto;">${getBoostIcon(it.item)}</span><div style="min-width:0;"><div style="font-weight:700;">${escapeHtml(it.item)} \xB7 ${escapeHtml(farmPanelWeatherItemStateText(it))}</div><div>${farmPanelWeatherItemTimeHtml(it)}</div>${recipeHtml}</div></div>`;
+}
+function farmPanelRenderWeatherItemsCard(row3) {
+  const searchKey = "weather items";
+  const expandedCls = farmPanelExpandedNames.has(searchKey) ? " expanded" : "";
+  const need = row3.items.filter((x) => x.state === "used" || x.state === "missing");
+  const active = row3.items.filter((x) => x.state === "covering");
+  const badgeHtml = row3.needCount > 0 ? `<span class="harvest-badge" style="background:rgba(214,80,80,0.15);color:#c33;">\u26A0 Need to be Renewed (${row3.needCount})</span>` : `<span class="harvest-badge is-ready">\u2705 All set</span>`;
+  const needHtml = need.length ? `<div class="lib-section-title" style="margin-top:8px;">NEED TO BE RENEWED</div>${need.map((it) => farmPanelWeatherItemLineHtml(it, true)).join("")}` : "";
+  const activeHtml = active.length ? `<div class="lib-section-title" style="margin-top:8px;">ACTIVE NOW</div>${active.map((it) => farmPanelWeatherItemLineHtml(it, true)).join("")}` : "";
+  const allHtml = row3.items.map((it) => farmPanelWeatherItemLineHtml(it, false)).join("");
+  return `
+  <div class="card animal-merged-card${expandedCls}" data-search="${searchKey}" data-fp-category="pete">
+    <div class="card-toggle">
+      <div class="card-name-row">
+        <span class="card-icon">${getBoostIcon("Sandbag")}</span>
+        <div>
+          <div class="card-name">Weather Items</div>
+          <div class="card-type-row">${badgeHtml}</div>
+        </div>
+      </div>
+      <div class="card-collapsed-profit">
+        <span class="chev">\u25BE</span>
+      </div>
+      <div class="fp-wi-fold" style="width:100%;">${needHtml}${activeHtml}</div>
+    </div>
+    <div class="card-details">
+      <div class="lib-section-title">ALL WEATHER ITEMS</div>
+      ${allHtml}
+      <div class="boost-mult-note" style="margin-top:8px;">A weather item is used up by the first matching event it covers. It stays placed but greyed out until you renew it with the full recipe. Items are not used when the season Guardian already covers a threat.</div>
+    </div>
+  </div>`;
+}
 function farmPanelComputePeteQuestCard(json) {
   try {
     const g = farmSyncExtractGameState(json);
@@ -39144,7 +39375,7 @@ function farmPanelCardCategory(row3) {
   if (row3.isMushroomCard || row3.isSkillResetCard) return "pete";
   if (row3.isMycoCard) return "myco";
   if (row3.isPeteQuestCard) return "pete";
-  if (row3.isFloatingIslandCard || row3.isFishingCard || row3.isCaveMerchantCard || row3.isPowerSkillCard) return "pete";
+  if (row3.isFloatingIslandCard || row3.isFishingCard || row3.isCaveMerchantCard || row3.isPowerSkillCard || row3.isWeatherItemsCard) return "pete";
   if (row3.isAnimalMerged) return "animals";
   if (row3.isComposterCard) return "composters";
   if (row3.isHoneyCard) return "beehive";
@@ -39157,6 +39388,7 @@ function farmPanelCardCategory(row3) {
 }
 function farmPanelRowIsReady(row3) {
   if (!row3) return false;
+  if (row3.isWeatherItemsCard) return false;
   if (row3.isPeteQuestCard || row3.isFloatingIslandCard || row3.isFishingCard || row3.isCaveMerchantCard || row3.isPowerSkillCard || row3.isSkillResetCard) return !!row3.isReady;
   return (row3.readyCount || 0) > 0;
 }
@@ -39370,6 +39602,7 @@ function farmPanelRenderHoneyCard(row3) {
   const productDetailRow = renderCardProductDetailRow(produceIcon, row3.name, row3.totalYield, row3.grossRevenue, row3.feeAmount, row3.isBoosted ? row3.baseTotalYield : null);
   const boostListHtml = farmPanelRenderNodeYieldBoostList(row3, boostSummary, produceIcon);
   const beehiveListHtml = renderBeehiveListHtml(row3.honeyHiveDetails);
+  const stallFoldHtml = renderHiveStallFoldHtml(row3.honeyHiveDetails);
   return `
   <div class="card animal-merged-card${isProfit ? " is-profit" : " is-loss"}${expandedCls}" data-search="honey" data-fp-category="beehive">
     <div class="card-toggle">
@@ -39388,7 +39621,7 @@ function farmPanelRenderHoneyCard(row3) {
         <span class="harvest-stack">${dailyBadgeHtml}${statusBadgeHtml}</span>
         <span class="chev">\u25BE</span>
       </div>
-      ${statusFoldHtml}
+      ${statusFoldHtml}${stallFoldHtml}
     </div>
     <div class="card-details">
       <div class="animal-detail-grid">
@@ -40012,6 +40245,7 @@ function farmPanelRenderInProgressRowBase(row3) {
   });
   if (row3.isMycoCard) return farmPanelRenderMycoCard(row3);
   if (row3.isPeteQuestCard) return farmPanelRenderPeteQuestCard(row3);
+  if (row3.isWeatherItemsCard) return farmPanelRenderWeatherItemsCard(row3);
   if (row3.isFloatingIslandCard) return farmPanelRenderFloatingIslandCard(row3, farmPanelExpandedNames.has("floating-island"));
   if (row3.isFishingCard) return farmPanelRenderFishingCard(row3, farmPanelExpandedNames.has("fishing"));
   if (row3.isCaveMerchantCard) return farmPanelRenderCaveMerchantCard(row3, farmPanelExpandedNames.has("cave-merchant"));
@@ -53902,6 +54136,35 @@ var weatherSunSpeedNow = 1.3;
 var weatherRainsNow = 0;
 var weatherFrenzyNow = null;
 var weatherAvgNow = null;
+var weatherLiveOnly = false;
+function clearBoostedStatsMemos() {
+  __boostedCropStatsMemo.clear();
+  __boostedFruitStatsMemo.clear();
+  __boostedGreenhouseStatsMemo.clear();
+  __boostedResourceStatsMemo.clear();
+  __boostedLavaPitStatsMemo.clear();
+}
+function weatherLiveBegin() {
+  const snap = {
+    sel: selectedBoosts.slice(),
+    avg: weatherAvgNow,
+    live: weatherLiveOnly
+  };
+  weatherLiveOnly = true;
+  weatherAvgNow = null;
+  clearBoostedStatsMemos();
+  return snap;
+}
+function weatherLiveEnd(snap) {
+  weatherLiveOnly = snap.live;
+  weatherAvgNow = snap.avg;
+  selectedBoosts = snap.sel;
+  try {
+    localStorage.setItem("hl_selected_boosts", JSON.stringify(selectedBoosts));
+  } catch (e) {
+  }
+  clearBoostedStatsMemos();
+}
 var weatherBountifulNow = 0.4;
 var weatherClothNow = false;
 function weatherAvgRaw(name) {
@@ -54156,9 +54419,10 @@ function farmSyncRefreshLimitedBoostActiveState(g) {
     });
     const frenzy = windfallBonus(g, "fishFrenzy", events, now);
     weatherFrenzyNow = frenzy.amount > 0 ? frenzy : null;
-    weatherAvgNow = weatherPlanAverages(g);
+    const planAvgs = weatherPlanAverages(g);
+    weatherAvgNow = weatherLiveOnly ? null : planAvgs;
     const placedItem = (n) => (g && g.collectibles ? g.collectibles[n] || [] : []).some((p) => p && p.coordinates);
-    const rawValue = (key, fb) => weatherAvgNow && weatherAvgNow[key] && weatherAvgNow[key].durSum > 0 ? weatherAvgNow[key].value : fb;
+    const rawValue = (key, fb) => planAvgs && planAvgs[key] && planAvgs[key].durSum > 0 ? planAvgs[key].value : fb;
     weatherClothNow = placedItem("Shade Cloth");
     weatherSunSpeedNow = rawValue("sunshower", weatherClothNow ? 1.6 : 1.3);
     weatherRainsNow = rawValue("heavyRains", placedItem("Merino Wool Insulation") ? 0.2 : -0.2);
