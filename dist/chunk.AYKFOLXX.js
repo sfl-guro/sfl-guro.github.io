@@ -39137,6 +39137,17 @@ function farmPanelComputeWeatherItemsCard(json) {
         have: Math.floor(Number(inventory[name] || 0))
       })) : [];
       const eventForLength = current || upcoming;
+      const relevant = events.filter((e) => e.name === eventName && e.endAt > now);
+      const wxMeta = WEATHER_EVENTS[eventName];
+      const seasonGuardian = wxMeta && wxMeta.kind === "threat" ? GUARDIAN_BY_SEASON[(wxMeta.seasons || [])[0]] : void 0;
+      let guardianBlocks = relevant.length > 0 && relevant.every((e) => coveredByGuardian(g, e));
+      const guardianEvent = upcoming && coveredByGuardian(g, upcoming) ? upcoming : relevant.find((e) => coveredByGuardian(g, e)) || null;
+      let guardianName = guardianEvent ? guardianOutAt(g, guardianEvent.startAt) || "" : "";
+      if (!relevant.length && seasonGuardian && weatherItemPlacedNow(g, seasonGuardian)) {
+        guardianBlocks = true;
+        guardianName = seasonGuardian;
+      }
+      const needed = (state2 === "used" || state2 === "missing") && !guardianBlocks;
       return {
         item,
         eventName,
@@ -39146,6 +39157,9 @@ function farmPanelComputeWeatherItemsCard(json) {
         endsInSec: endsAt ? Math.max(0, (endsAt - now) / 1e3) : null,
         nextStartInSec: upcoming ? Math.max(0, (upcoming.startAt - now) / 1e3) : null,
         guardianCovers: !!(upcoming && coveredByGuardian(g, upcoming)),
+        guardianBlocks,
+        guardianName,
+        needed,
         ingredients,
         choices,
         anyFlower: recipe.choice === "ANY_FLOWER",
@@ -39158,7 +39172,8 @@ function farmPanelComputeWeatherItemsCard(json) {
       name: "Weather Items",
       profit: 0,
       items,
-      needCount: items.filter((x) => x.state === "used" || x.state === "missing").length,
+      needCount: items.filter((x) => x.needed).length,
+      isReady: items.some((x) => x.needed),
       activeCount: items.filter((x) => x.state === "covering").length
     };
   } catch (e) {
@@ -39177,12 +39192,17 @@ function farmPanelWeatherDurationText(sec) {
   if (days >= 1 && Math.abs(days - Math.round(days)) < 0.05) return `${Math.round(days)} day${Math.round(days) === 1 ? "" : "s"}`;
   return foldClock(sec);
 }
+function farmPanelGuardianTagHtml(name) {
+  const label = name || "Guardian";
+  return `<span class="fp-wi-guardian" style="display:inline-flex;align-items:center;gap:2px;font-weight:700;">${name ? getBoostIcon(name) : ""}${escapeHtml(label)}</span>`;
+}
 function farmPanelWeatherItemTimeHtml(it) {
   const lasts = it.eventDurSec != null ? ` \xB7 ${it.eventLabel} lasts ${farmPanelWeatherDurationText(it.eventDurSec)}` : "";
-  if (it.state === "covering" && it.endsInSec != null) return `<span class="fp-wi-time">effect ends in <span class="farm-countdown" data-base="${it.endsInSec}">${foldClock(it.endsInSec)}</span>${lasts}</span>`;
+  if (it.state === "covering" && it.endsInSec != null) return `<span class="fp-wi-time">effect ends in <span class="farm-countdown" data-base="${it.endsInSec}">${foldClock(it.endsInSec)}</span>${it.endsAt ? ` \xB7 ${foldStamp(it.endsAt)}` : ""}${lasts}</span>`;
+  if (it.guardianBlocks && (it.state === "missing" || it.state === "used")) return `<span class="fp-wi-time">${farmPanelGuardianTagHtml(it.guardianName)} covers ${escapeHtml(it.eventLabel)} \xB7 no item needed</span>`;
   if (it.nextStartInSec != null) {
     const lead = it.state === "ready" ? `${it.eventLabel} starts in` : it.state === "missing" ? `place before ${it.eventLabel} starts in` : `renew before ${it.eventLabel} starts in`;
-    return `<span class="fp-wi-time">${lead} <span class="farm-countdown" data-base="${it.nextStartInSec}">${foldClock(it.nextStartInSec)}</span>${lasts}${it.guardianCovers ? " \xB7 Guardian covers it" : ""}</span>`;
+    return `<span class="fp-wi-time">${lead} <span class="farm-countdown" data-base="${it.nextStartInSec}">${foldClock(it.nextStartInSec)}</span>${lasts}${it.guardianCovers ? ` \xB7 ${farmPanelGuardianTagHtml(it.guardianName)} covers it` : ""}</span>`;
   }
   return `<span class="fp-wi-time">no ${escapeHtml(it.eventLabel)} in the forecast</span>`;
 }
@@ -39195,14 +39215,14 @@ function farmPanelWeatherItemLineHtml(it, compact) {
 function farmPanelRenderWeatherItemsCard(row3) {
   const searchKey = "weather items";
   const expandedCls = farmPanelExpandedNames.has(searchKey) ? " expanded" : "";
-  const need = row3.items.filter((x) => x.state === "used" || x.state === "missing");
+  const need = row3.items.filter((x) => x.needed);
   const active = row3.items.filter((x) => x.state === "covering");
   const badgeHtml = row3.needCount > 0 ? `<span class="harvest-badge" style="background:rgba(214,80,80,0.15);color:#c33;">\u26A0 Need to be Renewed (${row3.needCount})</span>` : `<span class="harvest-badge is-ready">\u2705 All set</span>`;
   const needHtml = need.length ? `<div class="lib-section-title" style="margin-top:8px;">NEED TO BE RENEWED</div>${need.map((it) => farmPanelWeatherItemLineHtml(it, true)).join("")}` : "";
   const activeHtml = active.length ? `<div class="lib-section-title" style="margin-top:8px;">ACTIVE NOW</div>${active.map((it) => farmPanelWeatherItemLineHtml(it, true)).join("")}` : "";
   const allHtml = row3.items.map((it) => farmPanelWeatherItemLineHtml(it, false)).join("");
   return `
-  <div class="card animal-merged-card${expandedCls}" data-search="${searchKey}" data-fp-category="pete">
+  <div class="card animal-merged-card${row3.isReady ? " is-profit" : ""}${expandedCls}" data-search="${searchKey}" data-fp-category="pete">
     <div class="card-toggle">
       <div class="card-name-row">
         <span class="card-icon">${getBoostIcon("Sandbag")}</span>
@@ -39544,8 +39564,7 @@ function farmPanelCardCategory(row3) {
 }
 function farmPanelRowIsReady(row3) {
   if (!row3) return false;
-  if (row3.isWeatherItemsCard) return false;
-  if (row3.isPeteQuestCard || row3.isFloatingIslandCard || row3.isFishingCard || row3.isCaveMerchantCard || row3.isPowerSkillCard || row3.isSkillResetCard) return !!row3.isReady;
+  if (row3.isPeteQuestCard || row3.isWeatherItemsCard || row3.isFloatingIslandCard || row3.isFishingCard || row3.isCaveMerchantCard || row3.isPowerSkillCard || row3.isSkillResetCard) return !!row3.isReady;
   return (row3.readyCount || 0) > 0;
 }
 function guroCountdownText(sec) {
