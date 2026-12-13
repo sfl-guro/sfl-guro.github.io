@@ -42,7 +42,9 @@ function boostGroupLabel(b) {
 
 function boostEffectText(b) {
   const parts = [];
-  if (b.expMult) {
+  if (b.scope === "foodGiantTruffle") {
+    parts.push(`${pct(b.expMult)} EXP on non-fish food`, `${pct(1.6)} on Smoothie Shack & Deli food`, "no effect on fish");
+  } else if (b.expMult) {
     const target = b.scope === "foodFish" ? "fish dish EXP" : b.scope === "foodCake" ? "cake EXP" : b.scope === "foodSpecific" ? "EXP on its dish" : "EXP";
     parts.push(b.expMult >= 2 && b.scope === "foodSpecific" ? `×${n2(b.expMult)} ${target}` : `${pct(b.expMult)} ${target}`);
   }
