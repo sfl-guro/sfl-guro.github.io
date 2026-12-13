@@ -1,5 +1,5 @@
 import { ICON_DATA } from "./icon_data.js";
-import { selectedBoosts, FISH_MARKET_SEASON_RECIPES, computeBasicFishFigures, previewSeason, BASE_CROPS, BASE_FRUITS, BOOSTS, FACTION_DISPLAY_NAMES, FACTION_PET_BOOST_TIERS, FACTION_PET_HAPPY_ICONS, factionPetGetActiveTier, farmSyncAsObj, farmSyncGetFaction, farmSyncGetFactionPetInfo, isCropInSeason, isFruitInSeason, cookingGuaranteedCatchOn, fishCatchYieldMult, setCookingGuaranteedCatchOn, COIN_ICON, COOKING_BUILDING_ICONS, COOKING_RECIPES, COOK_LEVEL_XP, ES_ISLAND_UPGRADE_COST, ES_REQ_TABLE, FISH_CATCH_DATA, FISH_CATCH_NAMES, FLOWER_ICON, NPC_ICONS, SKILL_BOOSTS, cookGetLevelInfo, cookingComputeFoodExp, cookingComputeFoodTime, cookingFindRecipeForFood, currentSeason, escapeHtml, esGetNodesAt, farmSyncGetApiUsername, fishCatchComputeXP, computeAgedFishFigures, fmt, fmtInt, formatDuration, boostsConflict, isBoostActive, isFishInSeason, isSkillActive, coinsToFlower, profileGetG, profileGetInventoryAmount, setSkillTreeSectionOpen } from "./calculator.js";
+import { COOKING_CAKE_DISHES, COOKING_FISH_DISHES, getPortBudFishXpMult, selectedBoosts, FISH_MARKET_SEASON_RECIPES, computeBasicFishFigures, previewSeason, BASE_CROPS, BASE_FRUITS, BOOSTS, FACTION_DISPLAY_NAMES, FACTION_PET_BOOST_TIERS, FACTION_PET_HAPPY_ICONS, factionPetGetActiveTier, farmSyncAsObj, farmSyncGetFaction, farmSyncGetFactionPetInfo, isCropInSeason, isFruitInSeason, cookingGuaranteedCatchOn, fishCatchYieldMult, setCookingGuaranteedCatchOn, COIN_ICON, COOKING_BUILDING_ICONS, COOKING_RECIPES, COOK_LEVEL_XP, ES_ISLAND_UPGRADE_COST, ES_REQ_TABLE, FISH_CATCH_DATA, FISH_CATCH_NAMES, FLOWER_ICON, NPC_ICONS, SKILL_BOOSTS, cookGetLevelInfo, cookingComputeFoodExp, cookingComputeFoodTime, cookingFindRecipeForFood, currentSeason, escapeHtml, esGetNodesAt, farmSyncGetApiUsername, fishCatchComputeXP, computeAgedFishFigures, fmt, fmtInt, formatDuration, boostsConflict, isBoostActive, isFishInSeason, isSkillActive, coinsToFlower, profileGetG, profileGetInventoryAmount, setSkillTreeSectionOpen } from "./calculator.js";
 
 import { farmPanelGetLastInfo } from "./inprogress.js";
 
@@ -838,7 +838,7 @@ function buildRawCooks(st) {
         cost: cost,
         planOk: planOk,
         seedLevel: seedLevel,
-        usesCheese: !!rec.ingredients.Cheese || ings.some(i => foodBuilding(i) && chainUsesCheese(i))
+        usesCheese: !!rec.ingredients.Cheese
       });
     });
   });
@@ -1110,6 +1110,9 @@ function boostFx(ids) {
     fish: 1,
     aged: 1,
     cheese: 0,
+    cake: 1,
+    bud: 1,
+    truffle: false,
     specific: {},
     time: 1,
     agingTime: 1,
@@ -1138,7 +1141,7 @@ function boostFx(ids) {
     if (!b || isBoostActive(b.id)) return;
     if (b.agedFishXpMult) fx.aged *= b.agedFishXpMult;
     if (b.agingTimeMult) fx.agingTime *= b.agingTimeMult;
-    if (b.scope === "foodGlobal" && b.expMult) fx.food *= b.expMult; else if (b.scope === "foodFish" && b.expMult) fx.fish *= b.expMult; else if (b.scope === "foodCheese" && b.expAdd) fx.cheese += b.expAdd; else if (b.scope === "foodSpecific" && b.expMult) fx.specific[b.target] = (fx.specific[b.target] || 1) * b.expMult; else if (b.scope === "cookTimeGlobal" && b.timeMult) {
+    if (b.scope === "foodGlobal" && b.expMult) fx.food *= b.expMult; else if (b.scope === "foodFish" && b.expMult && b.portBud) fx.bud = Math.max(fx.bud, b.expMult); else if (b.scope === "foodFish" && b.expMult) fx.fish *= b.expMult; else if (b.scope === "foodCheese" && b.expAdd) fx.cheese += b.expAdd; else if (b.scope === "foodCake" && b.expMult) fx.cake *= b.expMult; else if (b.scope === "foodGiantTruffle") fx.truffle = true; else if (b.scope === "foodSpecific" && b.expMult) fx.specific[b.target] = (fx.specific[b.target] || 1) * b.expMult; else if (b.scope === "cookTimeGlobal" && b.timeMult) {
       fx.time *= b.timeMult;
       if (b.id === "master_chefs_cleaver") fx.cleaver = true;
     } else if (b.scope === "fishYield" && b.fishYieldAdd) {
@@ -1179,8 +1182,12 @@ function scoreCook(r, st, ranks, oilUnit, fx) {
   if (b === "Deli") xpMult *= (1 + skillEff("skill_drive_through_deli", ranks)) / (1 + skillEff("skill_drive_through_deli", O));
   if (b === "Smoothie Shack") xpMult *= (1 + skillEff("skill_juicy_boost", ranks)) / (1 + skillEff("skill_juicy_boost", O));
   let ratio = 1;
+  const actualPet = st.useSynced ? r.petIn || 1 : 1;
+  const swissIn = st.useSynced && r.usesCheese && isBoostActive("swiss_whiskers") ? 500 : 0;
+  const isFishDish = COOKING_FISH_DISHES.has(r.name);
+  const curBud = isFishDish && st.useSynced ? getPortBudFishXpMult() || 1 : 1;
   if (st.useSynced) {
-    ratio = r.appExp / r.exp0;
+    ratio = (r.appExp - swissIn * curBud * actualPet) / r.exp0;
     if (st.mode === "free" && st.synced && st.synced.info.vipActive) ratio /= 1.1;
   }
   const jackpot = b === "Fire Pit" ? skillEff("skill_fiery_jackpot", ranks) : 0;
@@ -1191,8 +1198,11 @@ function scoreCook(r, st, ranks, oilUnit, fx) {
   let xp = r.exp0 * ratio * xpMult * foods;
   if (fx) {
     xp *= fx.food * (fx.specific[r.name] || 1);
-    if (r.usesCheese) xp += fx.cheese * xpMult * foods;
+    if (COOKING_CAKE_DISHES.has(r.name)) xp *= fx.cake;
+    if (COOKING_FISH_DISHES.has(r.name)) xp *= fx.fish; else if (fx.truffle) xp *= b === "Smoothie Shack" || b === "Deli" ? 1.6 : 1.3;
   }
+  if (r.usesCheese) xp += (swissIn + (fx ? fx.cheese : 0)) * curBud * actualPet * foods;
+  if (isFishDish && fx && fx.bud > curBud) xp *= fx.bud / curBud;
   xp *= petMult(st, fx, r);
   let time = st.useSynced ? r.appTime : r.time0;
   if (b === "Fire Pit" || b === "Kitchen") time *= 1 - skillEff("skill_fast_feasts", ranks);
@@ -1276,7 +1286,10 @@ function scoreFish(r, st, ranks, fx) {
   const O = st.useSynced ? st.ranks : {};
   const stage = r.stage;
   let xpMult = (1 + skillEff("skill_munching_mastery", ranks)) / (1 + skillEff("skill_munching_mastery", O)) * (1 + skillEff("skill_fishy_feast", ranks)) / (1 + skillEff("skill_fishy_feast", O));
-  if (fx) xpMult *= fx.fish * fx.food * (stage === "aged" ? fx.aged : 1);
+  if (fx) {
+    const curBud = st.useSynced ? getPortBudFishXpMult() || 1 : 1;
+    xpMult *= fx.fish * Math.max(1, fx.bud / curBud) * fx.food * (stage === "aged" ? fx.aged : 1);
+  }
   xpMult *= petMult(st, fx, r);
   let ratio = 1;
   if (st.useSynced) {
@@ -1810,8 +1823,10 @@ function boostGain(b, plan) {
   if (b.agedFishXpMult) return fish && fish.stage === "aged" ? fish.xpDay * (b.agedFishXpMult - 1) : 0;
   if (b.agingTimeMult) return fish && fish.stage === "aged" && fish.castsUsed < fish.casts - 1e-9 ? fish.xpDay * (Math.min(1 / b.agingTimeMult, fish.casts / fish.castsUsed) - 1) : 0;
   if (b.scope === "foodGlobal") return (plan.xpDay || 0) * (b.expMult - 1);
-  if (b.scope === "foodFish") return fish ? fish.xpDay * (b.expMult - 1) : 0;
+  if (b.scope === "foodFish") return fish ? fish.xpDay * ((b.portBud ? Math.max(1, b.expMult / (getPortBudFishXpMult() || 1)) : b.expMult) - 1) : 0;
   if (b.scope === "foodCheese") return cook && cook.usesCheese ? b.expAdd * cook.per24 : 0;
+  if (b.scope === "foodCake") return cook && COOKING_CAKE_DISHES.has(cook.name) ? cook.xpDay * (b.expMult - 1) : 0;
+  if (b.scope === "foodGiantTruffle") return cook && !COOKING_FISH_DISHES.has(cook.name) ? cook.xpDay * ((cook.building === "Smoothie Shack" || cook.building === "Deli" ? 1.6 : b.expMult) - 1) : 0;
   if (b.scope === "cookTimeGlobal") return cook && cook.per24 < BG_MAX_CRAFTS ? cook.xpDay * (1 / b.timeMult - 1) : 0;
   return 0;
 }
@@ -1866,7 +1881,7 @@ function strategyBoosts(st, plan) {
       if (b.scope === "fishYield") group = "Fish yield"; else if (b.scope === "foodGlobal" && b.expMult) group = "Food and fish EXP (affects both)"; else if (b.agedFishXpMult || b.agingTimeMult) group = "Fish EXP"; else if (b.scope === "foodFish") group = "Fish EXP"; else if (b.scope === "fishRod") group = "Fish rod (cheaper catches)"; else if (b.scope === "fishMarket") group = "Fish Market output (yield and speed)"; else if ((b.scope === "crustacean" || b.scope === "fishCrab") && (BG_CRUST_COST_IDS.indexOf(b.id) >= 0 || BG_CRUST_TIME_IDS.indexOf(b.id) >= 0)) group = "Crustacean and crab (cheaper Fish Market items and chum)";
     } else if (b.category === "cooking" && (b.expMult || b.expAdd)) {
       const cook = plan.cook;
-      if (b.scope === "foodGlobal" || cook && (b.scope === "foodCheese" && cook.usesCheese || b.scope === "foodSpecific" && b.target === cook.name)) group = cook ? `${cook.name} EXP` : "Food EXP";
+      if (b.scope === "foodGlobal" || cook && (b.scope === "foodCheese" && cook.usesCheese || b.scope === "foodCake" && COOKING_CAKE_DISHES.has(cook.name) || b.scope === "foodGiantTruffle" && !COOKING_FISH_DISHES.has(cook.name) || b.scope === "foodSpecific" && b.target === cook.name)) group = cook ? `${cook.name} EXP` : "Food EXP";
     }
     if (!group) return;
     const e = boostEntry(b, plan);

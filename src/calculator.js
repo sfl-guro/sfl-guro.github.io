@@ -11742,7 +11742,7 @@ const COOKING_BOOSTS = [ {
   name: "Giant Truffle",
   scope: "foodGiantTruffle",
   expMult: 1.3,
-  note: "×1.3 EXP on non-fish food, ×1.6 on Smoothie Shack and Deli food instead (collectible)"
+  note: "×1.3 EXP on non-fish food, ×1.6 on Smoothie Shack and Deli food instead (collectible). No effect on fish"
 } ];
 
 COOKING_BOOSTS.push({
@@ -31905,9 +31905,9 @@ export function setCookingActiveBuilding(b) {
 
 export let cookingExpandedFoods = new Set(safeLSJSON(localStorage.getItem("hl_cooking_expanded"), []));
 
-const COOKING_FISH_DISHES = new Set([ "Furikake Sprinkle", "Gumbo", "Surimi Rice Bowl", "Creamy Crab Bite", "Crimstone Infused Fish Oil", "Chowder", "Fried Calamari", "Fish Burger", "Fish Omelette", "Ocean's Olive", "Seafood Basket", "Fish n Chips", "Sushi Roll", "Fermented Fish" ]);
+export const COOKING_FISH_DISHES = new Set([ "Furikake Sprinkle", "Gumbo", "Surimi Rice Bowl", "Creamy Crab Bite", "Crimstone Infused Fish Oil", "Chowder", "Fried Calamari", "Fish Burger", "Fish Omelette", "Ocean's Olive", "Seafood Basket", "Fish n Chips", "Sushi Roll", "Fermented Fish" ]);
 
-export const COOKING_CAKE_DISHES = new Set([ "Wheat Cake", "Sunflower Cake", "Potato Cake", "Pumpkin Cake", "Carrot Cake", "Cabbage Cake", "Beetroot Cake", "Cauliflower Cake", "Parsnip Cake", "Eggplant Cake", "Radish Cake", "Orange Cake", "Honey Cake", "Lemon Cheesecake" ]);
+export const COOKING_CAKE_DISHES = new Set([ "Wheat Cake", "Sunflower Cake", "Potato Cake", "Pumpkin Cake", "Carrot Cake", "Cabbage Cake", "Beetroot Cake", "Cauliflower Cake", "Parsnip Cake", "Eggplant Cake", "Radish Cake", "Orange Cake", "Honey Cake", "Lemon Cheesecake", "Truffle Cake" ]);
 
 export function cookingFindRecipeForFood(name) {
   for (const b of COOKING_BUILDINGS) {
@@ -31957,7 +31957,7 @@ function getManualPortBudFishXpMult() {
   return maxBoost;
 }
 
-function getPortBudFishXpMult() {
+export function getPortBudFishXpMult() {
   let maxBoost = getManualPortBudFishXpMult();
   const g = typeof profileGetG === "function" ? profileGetG() : null;
   const buds = g && g.buds && typeof g.buds === "object" ? g.buds : {};
@@ -32021,7 +32021,6 @@ function cookingComputeFoodExpUncached(building, name) {
         const effMult = b.scope === "foodGiantTruffle" && (building === "Smoothie Shack" || building === "Deli") ? 1.6 : b.expMult;
         applyMult(effMult, `${b.name} ×${effMult}`, icon);
       }
-      if (b.expAdd) applyAdd(b.expAdd, `${b.name} +${fmt(b.expAdd)}`, icon);
     });
   }
   applyMult(cookingSkillRankMultiplier("skill_munching_mastery", [ .05, .075, .1 ]), "Munching Mastery");
@@ -32029,14 +32028,22 @@ function cookingComputeFoodExpUncached(building, name) {
   if (building === "Smoothie Shack") applyMult(cookingSkillRankMultiplier("skill_juicy_boost", [ .1, .2, .3 ]), "Juicy Boost");
   if (COOKING_FISH_DISHES.has(name)) {
     applyMult(cookingSkillRankMultiplier("skill_fishy_feast", [ .2, .3, .4 ]), "Fishy Feast");
-    const portBudMult = getPortBudFishXpMult();
-    if (portBudMult !== 1) applyMult(portBudMult, `Port Bud ×${portBudMult}`);
   }
   if (cookingFoodHasIngredient(building, name, "Honey")) applyMult(cookingSkillRankMultiplier("skill_buzzworthy_treats", [ .1, .2, .3 ]), "Buzzworthy Treats");
   try {
     const info = typeof farmPanelGetLastInfo === "function" ? farmPanelGetLastInfo() : null;
     if (info && info.vipActive && !isBoostActive("vip_access")) applyMult(1.1, "VIP Access ×1.1");
   } catch (e) {}
+  if (typeof isBoostActive === "function") {
+    COOKING_BOOSTS.forEach(b => {
+      if (!b.expAdd || !isBoostActive(b.id)) return;
+      if (b.scope === "foodCheese" && cookingFoodHasIngredient(building, name, "Cheese")) applyAdd(b.expAdd, `${b.name} +${fmt(b.expAdd)}`, getBoostIcon(b.name));
+    });
+  }
+  if (COOKING_FISH_DISHES.has(name)) {
+    const portBudMult = getPortBudFishXpMult();
+    if (portBudMult !== 1) applyMult(portBudMult, `Port Bud ×${portBudMult}`);
+  }
   try {
     if (typeof factionPetGetBoostMultiplier === "function") {
       const petMult = factionPetGetBoostMultiplier();

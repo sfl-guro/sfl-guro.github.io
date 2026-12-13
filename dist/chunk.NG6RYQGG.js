@@ -79,6 +79,7 @@ __export(calculator_exports, {
   COOKING_BUILDINGS: () => COOKING_BUILDINGS,
   COOKING_BUILDING_ICONS: () => COOKING_BUILDING_ICONS,
   COOKING_CAKE_DISHES: () => COOKING_CAKE_DISHES,
+  COOKING_FISH_DISHES: () => COOKING_FISH_DISHES,
   COOKING_FOOD_EMOJI: () => COOKING_FOOD_EMOJI,
   COOKING_FOOD_IMAGES: () => COOKING_FOOD_IMAGES,
   COOKING_RECIPES: () => COOKING_RECIPES,
@@ -692,6 +693,7 @@ __export(calculator_exports, {
   getPigSlopIngredientChoice: () => getPigSlopIngredientChoice,
   getPlotCount: () => getPlotCount,
   getPoolIndex: () => getPoolIndex,
+  getPortBudFishXpMult: () => getPortBudFishXpMult,
   getPowerHourWindow: () => getPowerHourWindow,
   getRealSeason: () => getRealSeason,
   getResourceForTool: () => getResourceForTool,
@@ -10905,12 +10907,6 @@ function rawNeeds(recipe, mult, acc) {
   });
   return acc;
 }
-function chainUsesCheese(name) {
-  const b = foodBuilding(name);
-  if (!b) return false;
-  const rec = COOKING_RECIPES[b][name];
-  return Object.keys(rec.ingredients).some((i) => i === "Cheese" || chainUsesCheese(i));
-}
 function agingSeconds(base) {
   const max = base <= 200 ? base * 3 : base <= 330 ? base * 4 : base * 5;
   const j = base <= 200 ? 300 : base <= 330 ? 500 : 1e3;
@@ -11091,7 +11087,7 @@ function buildRawCooks(st) {
         cost,
         planOk,
         seedLevel,
-        usesCheese: !!rec.ingredients.Cheese || ings.some((i) => foodBuilding(i) && chainUsesCheese(i))
+        usesCheese: !!rec.ingredients.Cheese
       });
     });
   });
@@ -11340,6 +11336,9 @@ function boostFx(ids) {
     fish: 1,
     aged: 1,
     cheese: 0,
+    cake: 1,
+    bud: 1,
+    truffle: false,
     specific: {},
     time: 1,
     agingTime: 1,
@@ -11369,8 +11368,11 @@ function boostFx(ids) {
     if (b.agedFishXpMult) fx.aged *= b.agedFishXpMult;
     if (b.agingTimeMult) fx.agingTime *= b.agingTimeMult;
     if (b.scope === "foodGlobal" && b.expMult) fx.food *= b.expMult;
+    else if (b.scope === "foodFish" && b.expMult && b.portBud) fx.bud = Math.max(fx.bud, b.expMult);
     else if (b.scope === "foodFish" && b.expMult) fx.fish *= b.expMult;
     else if (b.scope === "foodCheese" && b.expAdd) fx.cheese += b.expAdd;
+    else if (b.scope === "foodCake" && b.expMult) fx.cake *= b.expMult;
+    else if (b.scope === "foodGiantTruffle") fx.truffle = true;
     else if (b.scope === "foodSpecific" && b.expMult) fx.specific[b.target] = (fx.specific[b.target] || 1) * b.expMult;
     else if (b.scope === "cookTimeGlobal" && b.timeMult) {
       fx.time *= b.timeMult;
@@ -11411,8 +11413,12 @@ function scoreCook(r, st, ranks, oilUnit, fx) {
   if (b === "Deli") xpMult *= (1 + skillEff("skill_drive_through_deli", ranks)) / (1 + skillEff("skill_drive_through_deli", O));
   if (b === "Smoothie Shack") xpMult *= (1 + skillEff("skill_juicy_boost", ranks)) / (1 + skillEff("skill_juicy_boost", O));
   let ratio = 1;
+  const actualPet = st.useSynced ? r.petIn || 1 : 1;
+  const swissIn = st.useSynced && r.usesCheese && isBoostActive("swiss_whiskers") ? 500 : 0;
+  const isFishDish = COOKING_FISH_DISHES.has(r.name);
+  const curBud = isFishDish && st.useSynced ? getPortBudFishXpMult() || 1 : 1;
   if (st.useSynced) {
-    ratio = r.appExp / r.exp0;
+    ratio = (r.appExp - swissIn * curBud * actualPet) / r.exp0;
     if (st.mode === "free" && st.synced && st.synced.info.vipActive) ratio /= 1.1;
   }
   const jackpot = b === "Fire Pit" ? skillEff("skill_fiery_jackpot", ranks) : 0;
@@ -11423,8 +11429,12 @@ function scoreCook(r, st, ranks, oilUnit, fx) {
   let xp = r.exp0 * ratio * xpMult * foods;
   if (fx) {
     xp *= fx.food * (fx.specific[r.name] || 1);
-    if (r.usesCheese) xp += fx.cheese * xpMult * foods;
+    if (COOKING_CAKE_DISHES.has(r.name)) xp *= fx.cake;
+    if (COOKING_FISH_DISHES.has(r.name)) xp *= fx.fish;
+    else if (fx.truffle) xp *= b === "Smoothie Shack" || b === "Deli" ? 1.6 : 1.3;
   }
+  if (r.usesCheese) xp += (swissIn + (fx ? fx.cheese : 0)) * curBud * actualPet * foods;
+  if (isFishDish && fx && fx.bud > curBud) xp *= fx.bud / curBud;
   xp *= petMult(st, fx, r);
   let time = st.useSynced ? r.appTime : r.time0;
   if (b === "Fire Pit" || b === "Kitchen") time *= 1 - skillEff("skill_fast_feasts", ranks);
@@ -11505,7 +11515,10 @@ function scoreFish(r, st, ranks, fx) {
   const O = st.useSynced ? st.ranks : {};
   const stage = r.stage;
   let xpMult = (1 + skillEff("skill_munching_mastery", ranks)) / (1 + skillEff("skill_munching_mastery", O)) * (1 + skillEff("skill_fishy_feast", ranks)) / (1 + skillEff("skill_fishy_feast", O));
-  if (fx) xpMult *= fx.fish * fx.food * (stage === "aged" ? fx.aged : 1);
+  if (fx) {
+    const curBud = st.useSynced ? getPortBudFishXpMult() || 1 : 1;
+    xpMult *= fx.fish * Math.max(1, fx.bud / curBud) * fx.food * (stage === "aged" ? fx.aged : 1);
+  }
   xpMult *= petMult(st, fx, r);
   let ratio = 1;
   if (st.useSynced) {
@@ -12019,8 +12032,10 @@ function boostGain(b, plan) {
   if (b.agedFishXpMult) return fish && fish.stage === "aged" ? fish.xpDay * (b.agedFishXpMult - 1) : 0;
   if (b.agingTimeMult) return fish && fish.stage === "aged" && fish.castsUsed < fish.casts - 1e-9 ? fish.xpDay * (Math.min(1 / b.agingTimeMult, fish.casts / fish.castsUsed) - 1) : 0;
   if (b.scope === "foodGlobal") return (plan.xpDay || 0) * (b.expMult - 1);
-  if (b.scope === "foodFish") return fish ? fish.xpDay * (b.expMult - 1) : 0;
+  if (b.scope === "foodFish") return fish ? fish.xpDay * ((b.portBud ? Math.max(1, b.expMult / (getPortBudFishXpMult() || 1)) : b.expMult) - 1) : 0;
   if (b.scope === "foodCheese") return cook && cook.usesCheese ? b.expAdd * cook.per24 : 0;
+  if (b.scope === "foodCake") return cook && COOKING_CAKE_DISHES.has(cook.name) ? cook.xpDay * (b.expMult - 1) : 0;
+  if (b.scope === "foodGiantTruffle") return cook && !COOKING_FISH_DISHES.has(cook.name) ? cook.xpDay * ((cook.building === "Smoothie Shack" || cook.building === "Deli" ? 1.6 : b.expMult) - 1) : 0;
   if (b.scope === "cookTimeGlobal") return cook && cook.per24 < BG_MAX_CRAFTS ? cook.xpDay * (1 / b.timeMult - 1) : 0;
   return 0;
 }
@@ -12078,7 +12093,7 @@ function strategyBoosts(st, plan) {
       else if ((b.scope === "crustacean" || b.scope === "fishCrab") && (BG_CRUST_COST_IDS.indexOf(b.id) >= 0 || BG_CRUST_TIME_IDS.indexOf(b.id) >= 0)) group = "Crustacean and crab (cheaper Fish Market items and chum)";
     } else if (b.category === "cooking" && (b.expMult || b.expAdd)) {
       const cook = plan.cook;
-      if (b.scope === "foodGlobal" || cook && (b.scope === "foodCheese" && cook.usesCheese || b.scope === "foodSpecific" && b.target === cook.name)) group = cook ? `${cook.name} EXP` : "Food EXP";
+      if (b.scope === "foodGlobal" || cook && (b.scope === "foodCheese" && cook.usesCheese || b.scope === "foodCake" && COOKING_CAKE_DISHES.has(cook.name) || b.scope === "foodGiantTruffle" && !COOKING_FISH_DISHES.has(cook.name) || b.scope === "foodSpecific" && b.target === cook.name)) group = cook ? `${cook.name} EXP` : "Food EXP";
     }
     if (!group) return;
     const e = boostEntry(b, plan);
@@ -53048,7 +53063,7 @@ var COOKING_BOOSTS = [{
   name: "Giant Truffle",
   scope: "foodGiantTruffle",
   expMult: 1.3,
-  note: "\xD71.3 EXP on non-fish food, \xD71.6 on Smoothie Shack and Deli food instead (collectible)"
+  note: "\xD71.3 EXP on non-fish food, \xD71.6 on Smoothie Shack and Deli food instead (collectible). No effect on fish"
 }];
 COOKING_BOOSTS.push({
   id: "vip_access",
@@ -72319,7 +72334,7 @@ function setCookingActiveBuilding(b) {
 }
 var cookingExpandedFoods = new Set(safeLSJSON(localStorage.getItem("hl_cooking_expanded"), []));
 var COOKING_FISH_DISHES = /* @__PURE__ */ new Set(["Furikake Sprinkle", "Gumbo", "Surimi Rice Bowl", "Creamy Crab Bite", "Crimstone Infused Fish Oil", "Chowder", "Fried Calamari", "Fish Burger", "Fish Omelette", "Ocean's Olive", "Seafood Basket", "Fish n Chips", "Sushi Roll", "Fermented Fish"]);
-var COOKING_CAKE_DISHES = /* @__PURE__ */ new Set(["Wheat Cake", "Sunflower Cake", "Potato Cake", "Pumpkin Cake", "Carrot Cake", "Cabbage Cake", "Beetroot Cake", "Cauliflower Cake", "Parsnip Cake", "Eggplant Cake", "Radish Cake", "Orange Cake", "Honey Cake", "Lemon Cheesecake"]);
+var COOKING_CAKE_DISHES = /* @__PURE__ */ new Set(["Wheat Cake", "Sunflower Cake", "Potato Cake", "Pumpkin Cake", "Carrot Cake", "Cabbage Cake", "Beetroot Cake", "Cauliflower Cake", "Parsnip Cake", "Eggplant Cake", "Radish Cake", "Orange Cake", "Honey Cake", "Lemon Cheesecake", "Truffle Cake"]);
 function cookingFindRecipeForFood(name) {
   for (const b of COOKING_BUILDINGS) {
     const rec = COOKING_RECIPES[b] && COOKING_RECIPES[b][name];
@@ -72429,7 +72444,6 @@ function cookingComputeFoodExpUncached(building, name) {
         const effMult = b.scope === "foodGiantTruffle" && (building === "Smoothie Shack" || building === "Deli") ? 1.6 : b.expMult;
         applyMult(effMult, `${b.name} \xD7${effMult}`, icon);
       }
-      if (b.expAdd) applyAdd(b.expAdd, `${b.name} +${fmt(b.expAdd)}`, icon);
     });
   }
   applyMult(cookingSkillRankMultiplier("skill_munching_mastery", [0.05, 0.075, 0.1]), "Munching Mastery");
@@ -72437,14 +72451,22 @@ function cookingComputeFoodExpUncached(building, name) {
   if (building === "Smoothie Shack") applyMult(cookingSkillRankMultiplier("skill_juicy_boost", [0.1, 0.2, 0.3]), "Juicy Boost");
   if (COOKING_FISH_DISHES.has(name)) {
     applyMult(cookingSkillRankMultiplier("skill_fishy_feast", [0.2, 0.3, 0.4]), "Fishy Feast");
-    const portBudMult = getPortBudFishXpMult();
-    if (portBudMult !== 1) applyMult(portBudMult, `Port Bud \xD7${portBudMult}`);
   }
   if (cookingFoodHasIngredient(building, name, "Honey")) applyMult(cookingSkillRankMultiplier("skill_buzzworthy_treats", [0.1, 0.2, 0.3]), "Buzzworthy Treats");
   try {
     const info = typeof farmPanelGetLastInfo === "function" ? farmPanelGetLastInfo() : null;
     if (info && info.vipActive && !isBoostActive("vip_access")) applyMult(1.1, "VIP Access \xD71.1");
   } catch (e) {
+  }
+  if (typeof isBoostActive === "function") {
+    COOKING_BOOSTS.forEach((b) => {
+      if (!b.expAdd || !isBoostActive(b.id)) return;
+      if (b.scope === "foodCheese" && cookingFoodHasIngredient(building, name, "Cheese")) applyAdd(b.expAdd, `${b.name} +${fmt(b.expAdd)}`, getBoostIcon(b.name));
+    });
+  }
+  if (COOKING_FISH_DISHES.has(name)) {
+    const portBudMult = getPortBudFishXpMult();
+    if (portBudMult !== 1) applyMult(portBudMult, `Port Bud \xD7${portBudMult}`);
   }
   try {
     if (typeof factionPetGetBoostMultiplier === "function") {

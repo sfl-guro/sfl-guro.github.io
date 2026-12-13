@@ -16,7 +16,7 @@ import {
   skillCategory,
   toast,
   updateSkillSaveBarState
-} from "./chunk.AYKFOLXX.js";
+} from "./chunk.NG6RYQGG.js";
 import "./chunk.XKJMJZUJ.js";
 import "./chunk.LPEVZJ4B.js";
 import "./chunk.D3PHX6VZ.js";
@@ -58,7 +58,9 @@ function boostGroupLabel(b) {
 }
 function boostEffectText(b) {
   const parts = [];
-  if (b.expMult) {
+  if (b.scope === "foodGiantTruffle") {
+    parts.push(`${pct(b.expMult)} EXP on non-fish food`, `${pct(1.6)} on Smoothie Shack & Deli food`, "no effect on fish");
+  } else if (b.expMult) {
     const target = b.scope === "foodFish" ? "fish dish EXP" : b.scope === "foodCake" ? "cake EXP" : b.scope === "foodSpecific" ? "EXP on its dish" : "EXP";
     parts.push(b.expMult >= 2 && b.scope === "foodSpecific" ? `\xD7${n2(b.expMult)} ${target}` : `${pct(b.expMult)} ${target}`);
   }
