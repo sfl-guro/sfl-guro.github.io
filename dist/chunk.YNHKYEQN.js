@@ -16802,13 +16802,13 @@ function renderAnimalYieldGroupsList(card2) {
   const animals = card2.animalYieldGroups;
   if (!animals || !animals.length) return "";
   const animalIcon = getIcon(card2.typeLabel);
-  const num = (n) => String(Math.round(n * 100) / 100);
+  const num2 = (n) => String(Math.round(n * 100) / 100);
   const feedsOf = (a) => a.isReadyState || !(a.xpGap > 0) || !(a.xpPerFeed > 0) ? 0 : typeof a.feedsToNextCount === "number" ? a.feedsToNextCount : Math.ceil(a.xpGap / a.xpPerFeed - 1e-9);
   const needsFeed = (a) => feedsOf(a) > 0;
   const isFree = !!card2.freeFeed;
   const foodOf = (a) => isFree ? 0 : typeof a.feedQtyToNext === "number" && isFinite(a.feedQtyToNext) ? a.feedQtyToNext : feedsOf(a);
-  const foodText = (n) => isFree ? "Free" : num(n);
-  const feedsWord = (n) => n === 1 ? "1 feed" : num(n) + " feeds";
+  const foodText = (n) => isFree ? "Free" : num2(n);
+  const feedsWord = (n) => n === 1 ? "1 feed" : num2(n) + " feeds";
   const feedMap = /* @__PURE__ */ new Map();
   animals.filter(needsFeed).forEach((a) => {
     if (!feedMap.has(a.feedToNextName)) feedMap.set(a.feedToNextName, {
@@ -16836,26 +16836,26 @@ function renderAnimalYieldGroupsList(card2) {
   let summaryHtml = "";
   if (feedRows.length) {
     const rowsHtml = feedRows.map((f) => {
-      const perFeed = f.xpMin === f.xpMax ? `+${num(f.xpMin)}` : `+${num(f.xpMin)}\u2013${num(f.xpMax)}`;
+      const perFeed = f.xpMin === f.xpMax ? `+${num2(f.xpMin)}` : `+${num2(f.xpMin)}\u2013${num2(f.xpMax)}`;
       return `<div class="ay-sum-row"><span class="ay-sum-name">${getIcon(f.name)} <b>${escapeHtml(f.name)}</b></span><span class="ay-sum-for">${f.ids.join(" ")}</span><span class="ay-sum-qty">\xD7 ${foodText(f.food)}</span></div><div class="ay-sum-xp">${feedsWord(f.feeds)} \xB7 ${perFeed} XP per feed</div>`;
     }).join("");
     const freeNote = card2.freeFeed ? `<div class="ay-sum-xp">Free feed active \xB7 feeding costs nothing</div>` : "";
-    summaryHtml = `<div class="lib-section-title" style="margin-top:10px;">Feeds Needed \xB7 All Animals</div><div class="ay-summary guro-frame">${rowsHtml}<div class="ay-sum-total"><span>Total ${isFree ? "feeds" : "feed needed"}</span><b>${isFree ? num(totalFeeds) : num(totalFood)}</b></div>${isFree ? "" : `<div class="ay-sum-xp" style="margin:3px 0 0;">${feedsWord(totalFeeds)} in total</div>`}${freeNote}</div>`;
+    summaryHtml = `<div class="lib-section-title" style="margin-top:10px;">Feeds Needed \xB7 All Animals</div><div class="ay-summary guro-frame">${rowsHtml}<div class="ay-sum-total"><span>Total ${isFree ? "feeds" : "feed needed"}</span><b>${isFree ? num2(totalFeeds) : num2(totalFood)}</b></div>${isFree ? "" : `<div class="ay-sum-xp" style="margin:3px 0 0;">${feedsWord(totalFeeds)} in total</div>`}${freeNote}</div>`;
   } else {
     summaryHtml = `<div class="lib-section-title" style="margin-top:10px;">Feeds Needed \xB7 All Animals</div><div class="ay-summary guro-frame"><div class="ay-sum-row"><span class="ay-sum-name">No feed needed right now</span></div></div>`;
   }
   const rows = animals.map((a) => {
     const pct2 = a.nextThreshold > 0 ? Math.max(0, Math.min(100, a.xpNow / a.nextThreshold * 100)) : 0;
-    const xpTag = a.isMaxCycle ? `<span class="tier-tag">MAX</span>` : `<span class="tier-tag">XP ${num(a.xpNow)}/${num(a.nextThreshold)}</span>`;
+    const xpTag = a.isMaxCycle ? `<span class="tier-tag">MAX</span>` : `<span class="tier-tag">XP ${num2(a.xpNow)}/${num2(a.nextThreshold)}</span>`;
     const lvlTag = needsFeed(a) && !a.isMaxCycle ? `LVL ${a.level} \u2192 ${Math.max(a.level + 1, a.claimLevel)}` : `LVL ${a.level}`;
     const feedIcon = a.feedToNextName ? getIcon(a.feedToNextName) : "";
     const proj = needsFeed(a) && a.projection ? a.projection : null;
-    const projHtml = proj ? `<div class="ay-proj"><span class="tier-tag ay-proj-tag">Projected LVL ${proj.level} XP ${num(proj.xp)}/${num(proj.threshold)}</span>${proj.claims > 1 ? `<span class="tier-tag ay-proj-tag">${proj.claims} claims banked</span>` : ""}</div>` : "";
+    const projHtml = proj ? `<div class="ay-proj"><span class="tier-tag ay-proj-tag">Projected LVL ${proj.level} XP ${num2(proj.xp)}/${num2(proj.threshold)}</span>${proj.claims > 1 ? `<span class="tier-tag ay-proj-tag">${proj.claims} claims banked</span>` : ""}</div>` : "";
     let needHtml;
     if (feedsOf(a) > 0) {
-      needHtml = `<div class="ay-need"><span class="ay-k">XP needed</span><b class="ay-v">${num(a.xpGap)}</b><span class="ay-sep"></span><span class="ay-k">Feed</span><span class="ay-feed"><b>\xD7${foodText(foodOf(a))}</b>${feedIcon} ${escapeHtml(a.feedToNextName || "")}</span><span class="ay-xpe">${feedsWord(feedsOf(a))} \xB7 +${num(a.xpPerFeed)} XP each</span></div>${a.loveXp > 0 ? `<div class="ay-why">Counts ${escapeHtml(a.loveItem || "love")} love: +${num(a.loveXp)} XP already taken off the feeds above.</div>` : ""}`;
+      needHtml = `<div class="ay-need"><span class="ay-k">XP needed</span><b class="ay-v">${num2(a.xpGap)}</b><span class="ay-sep"></span><span class="ay-k">Feed</span><span class="ay-feed"><b>\xD7${foodText(foodOf(a))}</b>${feedIcon} ${escapeHtml(a.feedToNextName || "")}</span><span class="ay-xpe">${feedsWord(feedsOf(a))} \xB7 +${num2(a.xpPerFeed)} XP each</span></div>${a.loveXp > 0 ? `<div class="ay-why">Counts ${escapeHtml(a.loveItem || "love")} love: +${num2(a.loveXp)} XP already taken off the feeds above.</div>` : ""}`;
     } else if (!a.isReadyState && a.xpGap > 0 && a.loveXp >= a.xpGap) {
-      needHtml = `<div class="ay-need is-done"><span class="ay-k">No feed needed \xB7 ${escapeHtml(a.loveItem || "love")} love (+${num(a.loveXp)} XP) reaches the next level</span></div>`;
+      needHtml = `<div class="ay-need is-done"><span class="ay-k">No feed needed \xB7 ${escapeHtml(a.loveItem || "love")} love (+${num2(a.loveXp)} XP) reaches the next level</span></div>`;
     } else if (a.isReadyState) {
       needHtml = `<div class="ay-need is-done"><span class="ay-k">${a.pendingClaims > 1 ? "Ready to collect \xB7 " + a.pendingClaims + " claims banked" : "Ready to collect"}</span></div>`;
     } else if (a.fedThisCycle) {
@@ -30818,6 +30818,569 @@ function caveDayTotals(farmId, now) {
   return day;
 }
 
+// src/pets_card.js
+var PET_IMG_BASE = "https://pets.sunflower-land.com";
+var PET_IMG_CACHE_KEY = "hl_pet_nft_imgs_v1";
+var DAY_MS3 = 864e5;
+var NEGLECT_DAYS_COMMON = 3;
+var NEGLECT_DAYS_NFT = 7;
+var NEGLECT_PENALTY_EXP = 500;
+var NAP_HOURS = 2;
+var HOUND_MS = 7 * 24 * 60 * 60 * 1e3;
+var AURA_ENERGY = { "No Aura": 1, "Common Aura": 1.5, "Rare Aura": 2, "Mythic Aura": 3 };
+var BIB_EXP = { "Baby Bib": 0, Collar: 5, "Gold Necklace": 10 };
+var PET_CATEGORIES2 = {
+  Dog: ["Guardian", "Hunter"],
+  Cat: ["Hunter", "Moonkin"],
+  Owl: ["Moonkin", "Forager"],
+  Horse: ["Voyager", "Beast"],
+  Bull: ["Beast", "Snowkin"],
+  Hamster: ["Forager", "Guardian"],
+  Penguin: ["Snowkin", "Voyager"],
+  Dragon: ["Snowkin", "Guardian", "Voyager"],
+  Ram: ["Hunter", "Voyager", "Moonkin"],
+  Phoenix: ["Moonkin", "Beast", "Guardian"],
+  Griffin: ["Voyager", "Forager", "Beast"],
+  Warthog: ["Beast", "Snowkin", "Hunter"],
+  Wolf: ["Guardian", "Hunter", "Forager"],
+  Bear: ["Forager", "Moonkin", "Snowkin"]
+};
+var FETCH_BY_CATEGORY = {
+  Guardian: "Chewed Bone",
+  Hunter: "Ribbon",
+  Voyager: "Ruffroot",
+  Beast: "Wild Grass",
+  Moonkin: "Heart leaf",
+  Snowkin: "Frost Pebble",
+  Forager: "Dewberry"
+};
+var COMMON_PET_TYPES = {
+  Barkley: "Dog",
+  Biscuit: "Dog",
+  Cloudy: "Dog",
+  Meowchi: "Cat",
+  Butters: "Cat",
+  Smokey: "Cat",
+  Twizzle: "Owl",
+  Flicker: "Owl",
+  Pippin: "Owl",
+  Burro: "Horse",
+  Pinto: "Horse",
+  Roan: "Horse",
+  Stallion: "Horse",
+  Mudhorn: "Bull",
+  Bison: "Bull",
+  Oxen: "Bull",
+  Nibbles: "Hamster",
+  Peanuts: "Hamster",
+  Waddles: "Penguin",
+  Pip: "Penguin",
+  Skipper: "Penguin",
+  Ramsey: "Ram"
+};
+var REQUEST_DIFFICULTY = (() => {
+  const lists = {
+    easy: ["Mashed Potato", "Rhubarb Tart", "Pumpkin Soup", "Reindeer Carrot", "Bumpkin Broth", "Popcorn", "Sunflower Crunch", "Roast Veggies", "Club Sandwich", "Fruit Salad", "Cheese", "Quick Juice", "Carrot Juice", "Purple Smoothie"],
+    medium: ["Boiled Eggs", "Cabbers n Mash", "Fried Tofu", "Kale Stew", "Cauliflower Burger", "Bumpkin Salad", "Goblin's Treat", "Pancakes", "Bumpkin ganoush", "Tofu Scramble", "Sunflower Cake", "Cornbread", "Pumpkin Cake", "Potato Cake", "Apple Pie", "Orange Cake", "Carrot Cake", "Fermented Carrots", "Blueberry Jam", "Sauerkraut", "Fancy Fries", "Orange Juice", "Apple Juice", "Power Smoothie", "Bumpkin Detox", "Sour Shake"],
+    hard: ["Kale Omelette", "Rice Bun", "Antipasto", "Pizza Margherita", "Bumpkin Roast", "Goblin Brunch", "Steamed Red Rice", "Caprese Salad", "Spaghetti al Limone", "Cabbage Cake", "Wheat Cake", "Cauliflower Cake", "Radish Cake", "Beetroot Cake", "Parsnip Cake", "Eggplant Cake", "Honey Cake", "Lemon Cheesecake", "Blue Cheese", "Honey Cheddar", "Banana Blast", "Grape Juice", "Slow Juice", "The Lot"]
+  };
+  const map = {};
+  Object.keys(lists).forEach((d) => lists[d].forEach((f) => {
+    map[f] = d;
+  }));
+  return map;
+})();
+var REQUEST_XP = { easy: 20, medium: 100, hard: 300 };
+function num(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+function asObj3(v) {
+  return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+}
+function utcDayStart(ms) {
+  return Math.floor(ms / DAY_MS3) * DAY_MS3;
+}
+function petLevelInfo(exp) {
+  if (exp < 0) return { level: 1, currentProgress: 0, between: 100, nextXP: 100, pct: 0 };
+  const n = (1 + Math.sqrt(1 + 0.08 * exp)) / 2;
+  const level2 = Math.floor(n);
+  const curXP = 50 * (level2 - 1) * level2;
+  const nextXP = 50 * level2 * (level2 + 1);
+  const between = nextXP - curXP;
+  return { level: level2, currentProgress: exp - curXP, between, nextXP, pct: (exp - curXP) / between * 100 };
+}
+function petFetchList(type, isNft) {
+  const cats = PET_CATEGORIES2[type];
+  if (!cats) return [];
+  const list = [{ name: "Acorn", level: 1 }, { name: FETCH_BY_CATEGORY[cats[0]], level: 3 }, { name: "Fossil Shell", level: 20 }];
+  if (cats[1]) list.push({ name: FETCH_BY_CATEGORY[cats[1]], level: 7 });
+  if (cats[2] && isNft) list.push({ name: "Moonfur", level: 12 }, { name: FETCH_BY_CATEGORY[cats[2]], level: 25 });
+  return list.sort((a, b) => a.level - b.level);
+}
+function petVisibleRequests(foods, level2, isNft) {
+  const list = Array.isArray(foods) ? foods : [];
+  const out = [];
+  if (isNft) {
+    const caps = level2 < 30 ? { easy: 1, medium: 1, hard: 1 } : level2 < 200 ? { easy: 1, medium: 2, hard: 1 } : null;
+    if (!caps) return list.slice();
+    const counts = { easy: 0, medium: 0, hard: 0 };
+    list.forEach((f) => {
+      const d = REQUEST_DIFFICULTY[f];
+      if (d && counts[d] < caps[d]) {
+        counts[d]++;
+        out.push(f);
+      }
+    });
+    return out;
+  }
+  if (level2 < 10) {
+    list.forEach((f) => {
+      const d = REQUEST_DIFFICULTY[f];
+      if (d && d !== "hard" && out.length < 2) out.push(f);
+    });
+    return out;
+  }
+  return list.slice();
+}
+function readImgCache() {
+  try {
+    const raw = localStorage.getItem(PET_IMG_CACHE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+function writeImgCache(map) {
+  try {
+    localStorage.setItem(PET_IMG_CACHE_KEY, JSON.stringify(map));
+  } catch (e) {
+  }
+}
+var petImgTried = /* @__PURE__ */ new Set();
+function petBlobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result || ""));
+    fr.onerror = () => reject(fr.error);
+    fr.readAsDataURL(blob);
+  });
+}
+function petImgRemoteUrl(id) {
+  return `${PET_IMG_BASE}/opensea/${id}.webp`;
+}
+function petImgFallbackUrl(id) {
+  return `${PET_IMG_BASE}/idles/${id}_animated.webp`;
+}
+function petNftImagesSync(ids) {
+  const wanted = new Set(ids.map(String));
+  const cache = readImgCache();
+  let changed = false;
+  Object.keys(cache).forEach((k) => {
+    if (!wanted.has(k)) {
+      delete cache[k];
+      changed = true;
+    }
+  });
+  if (changed) writeImgCache(cache);
+  wanted.forEach((id) => {
+    if (cache[id] || petImgTried.has(id)) return;
+    petImgTried.add(id);
+    fetch(petImgRemoteUrl(id), { mode: "cors" }).then((r) => r.ok ? r.blob() : Promise.reject(new Error("bad status"))).then(petBlobToDataUrl).then((url) => {
+      if (!url || url.indexOf("data:image") !== 0) return;
+      const cur = readImgCache();
+      cur[id] = url;
+      writeImgCache(cur);
+      document.querySelectorAll(`img[data-pet-nft-id="${id}"]`).forEach((el) => {
+        el.src = url;
+      });
+    }).catch(() => {
+    });
+  });
+}
+var petImgErrorBound = false;
+function bindPetImgFallback() {
+  if (petImgErrorBound || typeof document === "undefined") return;
+  petImgErrorBound = true;
+  document.addEventListener("error", (e) => {
+    const t = e.target;
+    if (!t || t.tagName !== "IMG" || !t.dataset || !t.dataset.petFb) return;
+    const fb = t.dataset.petFb;
+    delete t.dataset.petFb;
+    t.src = fb;
+  }, true);
+}
+function petImgHtml(row3, size) {
+  const style = `width:${size}px !important;height:${size}px !important;max-width:none;object-fit:contain;margin:0;image-rendering:pixelated;vertical-align:middle;flex:0 0 auto;`;
+  if (row3.isNft) {
+    if (!row3.revealed) return `<span style="display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;flex:0 0 auto;">\u{1F95A}</span>`;
+    const cached = readImgCache()[String(row3.id)];
+    const src = cached || petImgRemoteUrl(row3.id);
+    return `<img src="${src}" alt="${escapeHtml(row3.label)}" decoding="async" loading="lazy" data-pet-nft-id="${row3.id}" data-pet-fb="${petImgFallbackUrl(row3.id)}" style="${style}">`;
+  }
+  return `<span class="guro-pet-img-wrap" style="display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;flex:0 0 auto;">${getBoostIcon(row3.name).replace(/style="[^"]*"/, `style="${style}"`)}</span>`;
+}
+function petFindKey(obj, key, depth) {
+  if (!obj || typeof obj !== "object" || depth < 0) return null;
+  if (obj[key] && typeof obj[key] === "object") return obj[key];
+  const keys = Object.keys(obj);
+  for (let i = 0; i < keys.length; i++) {
+    const v = obj[keys[i]];
+    if (v && typeof v === "object" && !Array.isArray(v)) {
+      const r = petFindKey(v, key, depth - 1);
+      if (r) return r;
+    }
+  }
+  return null;
+}
+function petHasPlacement(list) {
+  return Array.isArray(list) && list.some((item) => item && (item.coordinates || item.x != null && item.y != null));
+}
+function petPlacedCommon(g, name) {
+  const house = petFindKey(g, "petHouse", 3);
+  if (house && petHasPlacement(asObj3(house.pets)[name])) return true;
+  const spots = [g.collectibles, g.home && g.home.collectibles, g.interior && g.interior.ground && g.interior.ground.collectibles, g.interior && g.interior.level_one && g.interior.level_one.collectibles];
+  if (spots.some((c) => c && petHasPlacement(c[name]))) return true;
+  return !house;
+}
+function petCollectiblesAll(g, name) {
+  const spots = [g.collectibles, g.home && g.home.collectibles, g.interior && g.interior.ground && g.interior.ground.collectibles, g.interior && g.interior.level_one && g.interior.level_one.collectibles];
+  const out = [];
+  spots.forEach((c) => {
+    if (c && Array.isArray(c[name])) c[name].forEach((x) => out.push(x));
+  });
+  return out;
+}
+function petWearables(g) {
+  const list = [];
+  const add = (eq) => Object.keys(asObj3(eq)).forEach((k) => list.push(eq[k]));
+  add(asObj3(g.bumpkin).equipped);
+  const fh = asObj3(asObj3(g.farmHands).bumpkins);
+  Object.keys(fh).forEach((k) => add(asObj3(fh[k]).equipped));
+  return list;
+}
+function petBoostContext(g, nowMs) {
+  const worn = petWearables(g);
+  const hound = petCollectiblesAll(g, "Hound Shrine").some((x) => num(x.createdAt) + HOUND_MS + num(x.extendedMs) > nowMs);
+  const bowls = petCollectiblesAll(g, "Pet Bowls").some((x) => num(x.readyAt) <= nowMs && !!x.coordinates && !x.used);
+  return {
+    hound,
+    bowls,
+    beast: worn.indexOf("Beast Shoes") !== -1,
+    walrus: worn.indexOf("Walrus Onesie") !== -1,
+    pawAura: worn.indexOf("Paw Aura") !== -1
+  };
+}
+function petFoodGain(f, lvl, isNft, traits, ctx) {
+  const diff = REQUEST_DIFFICULTY[f];
+  const base = diff ? REQUEST_XP[diff] : 0;
+  let mult = 1;
+  if (lvl >= 27) mult += 0.1;
+  if (isNft && lvl >= 40) mult += 0.15;
+  if (isNft && lvl >= 85) mult += 0.25;
+  let exp = base * mult;
+  const parts = [];
+  if (mult > 1) parts.push(`\xD7${Math.round(mult * 100) / 100} level`);
+  if (ctx.hound) {
+    exp += 100;
+    parts.push("+100 Hound Shrine");
+  }
+  if (ctx.bowls) {
+    exp += 10;
+    parts.push("+10 Pet Bowls");
+  }
+  if (ctx.beast && diff === "medium") {
+    exp += 100;
+    parts.push("+100 Beast Shoes");
+  }
+  if (ctx.beast && diff === "hard") {
+    exp += 250;
+    parts.push("+250 Beast Shoes");
+  }
+  const bib = isNft ? BIB_EXP[traits.bib] || 0 : 0;
+  if (bib) {
+    exp += bib;
+    parts.push(`+${bib} ${traits.bib}`);
+  }
+  let en = base + (lvl >= 5 ? 5 : 0) + (lvl >= 35 ? 5 : 0) + (lvl >= 75 ? 5 : 0);
+  const eparts = [];
+  if (lvl >= 5) eparts.push(`+${(lvl >= 5 ? 5 : 0) + (lvl >= 35 ? 5 : 0) + (lvl >= 75 ? 5 : 0)} level`);
+  const aura = isNft ? AURA_ENERGY[traits.aura] || 1 : 1;
+  if (aura !== 1) {
+    en *= aura;
+    eparts.push(`\xD7${aura} ${traits.aura}`);
+  }
+  if (ctx.walrus) {
+    en += 5;
+    eparts.push("+5 Walrus Onesie");
+  }
+  return { base, exp: Math.round(exp * 100) / 100, energy: Math.round(en * 100) / 100, expParts: parts, energyParts: eparts };
+}
+function buildPet(g, key, raw, isNft, nowMs, nftsAll, ctx) {
+  const p = asObj3(raw);
+  const req = asObj3(p.requests);
+  const exp = num(p.experience);
+  const lvl = petLevelInfo(exp);
+  const traits = isNft ? asObj3(p.traits) : {};
+  const hasTraits = isNft && !!traits.type;
+  const type = isNft ? traits.type || "" : COMMON_PET_TYPES[key] || "";
+  const id = isNft ? num(p.id != null ? p.id : key) : 0;
+  const name = isNft ? `Pet #${id}` : String(p.name || key);
+  const label = isNft ? type ? `${type} #${id}` : name : name;
+  const fedAt = num(req.fedAt);
+  const cheeredAt = num(p.cheeredAt);
+  const pettedAt = num(p.pettedAt);
+  const todayStart = utcDayStart(nowMs);
+  const fedToday = fedAt > 0 && utcDayStart(fedAt) === todayStart;
+  const daysSinceFed = fedAt > 0 ? Math.max(0, Math.round((todayStart - utcDayStart(fedAt)) / DAY_MS3)) : null;
+  const limitDays = isNft ? NEGLECT_DAYS_NFT : NEGLECT_DAYS_COMMON;
+  const lastCareAt = Math.max(fedAt, cheeredAt);
+  const penaltyAt = exp > 0 ? (lastCareAt > 0 ? utcDayStart(lastCareAt) : 0) + (limitDays + 1) * DAY_MS3 : 0;
+  const neglected = exp > 0 && nowMs >= penaltyAt;
+  const placed = isNft ? !!p.coordinates : petPlacedCommon(g, key);
+  let sameTypeFed = false;
+  if (isNft && type) {
+    sameTypeFed = Object.keys(nftsAll).some((k) => {
+      const o = asObj3(nftsAll[k]);
+      if (num(o.id != null ? o.id : k) === id) return false;
+      if (asObj3(o.traits).type !== type || num(o.experience) <= 0) return false;
+      const f = num(asObj3(o.requests).fedAt);
+      return f > 0 && utcDayStart(f) === todayStart;
+    });
+  }
+  const foods = petVisibleRequests(req.food, lvl.level, isNft);
+  const foodFed = Array.isArray(req.foodFed) ? req.foodFed : [];
+  return {
+    isNft,
+    key,
+    id,
+    name,
+    label,
+    type,
+    revealed: isNft ? hasTraits : true,
+    traits,
+    exp,
+    energy: num(p.energy),
+    lvl,
+    fedAt,
+    cheeredAt,
+    pettedAt,
+    fedToday,
+    daysSinceFed,
+    limitDays,
+    penaltyAt,
+    neglected,
+    placed,
+    napping: pettedAt > 0 ? (nowMs - pettedAt) / 36e5 >= NAP_HOURS : true,
+    sameTypeFed,
+    foods,
+    foodFed,
+    gains: foods.map((f) => petFoodGain(f, lvl.level, isNft, traits, ctx)),
+    freeFeed: ctx.pawAura,
+    fetches: petFetchList(type, isNft),
+    categories: PET_CATEGORIES2[type] || [],
+    nextFeedAt: todayStart + DAY_MS3,
+    hungry: placed && !fedToday && !sameTypeFed
+  };
+}
+function farmPanelComputePetsCard(json, now) {
+  try {
+    const nowMs = now || Date.now();
+    const g = farmSyncExtractGameState(json);
+    const pets = asObj3(g && g.pets);
+    const common = asObj3(pets.common);
+    const nfts = asObj3(pets.nfts);
+    const ctx = petBoostContext(g, nowMs);
+    const rows = [];
+    Object.keys(nfts).forEach((k) => rows.push(buildPet(g, k, nfts[k], true, nowMs, nfts, ctx)));
+    Object.keys(common).forEach((k) => rows.push(buildPet(g, k, common[k], false, nowMs, nfts, ctx)));
+    if (!rows.length) {
+      petNftImagesSync([]);
+      return null;
+    }
+    rows.sort((a, b) => b.hungry - a.hungry || a.isNft - b.isNft || b.exp - a.exp);
+    petNftImagesSync(rows.filter((r) => r.isNft && r.revealed).map((r) => r.id));
+    const hungry = rows.filter((r) => r.hungry);
+    return {
+      isPetsCard: true,
+      name: "Pets",
+      profit: 0,
+      isReady: hungry.length > 0,
+      hungryCount: hungry.length,
+      pets: rows,
+      nowMs
+    };
+  } catch (e) {
+    return null;
+  }
+}
+function dayWord(n) {
+  return n === 1 ? "1 day" : `${n} days`;
+}
+function hungryStatusText(r) {
+  if (r.fedAt <= 0) return "Never fed";
+  return `Not fed for ${dayWord(Math.max(1, r.daysSinceFed || 0))}`;
+}
+function penaltyFoldHtml(r, nowMs) {
+  if (r.exp <= 0) return `<div class="guro-status-fold"><span class="guro-status-label">NO PENALTY</span><span class="guro-status-stack"><span class="guro-status-value">0 EXP</span></span></div>`;
+  if (r.neglected) return `<div class="guro-status-fold"><span class="guro-status-label">NEGLECTED</span><span class="guro-status-stack"><span class="guro-status-value">\u2212${NEGLECT_PENALTY_EXP} EXP due</span></span></div>`;
+  const sec = Math.max(0, Math.floor((r.penaltyAt - nowMs) / 1e3));
+  return `<div class="guro-status-fold"><span class="guro-status-label">\u2212${NEGLECT_PENALTY_EXP} EXP IN</span><span class="guro-status-stack"><span class="guro-status-value farm-countdown" data-base="${sec}">${foldClock(sec)}</span><span class="guro-status-clock">${foldStamp(r.penaltyAt, nowMs)}</span></span></div>`;
+}
+function nextFeedFoldHtml(r, nowMs) {
+  const sec = Math.max(0, Math.floor((r.nextFeedAt - nowMs) / 1e3));
+  return `<div class="guro-status-fold"><span class="guro-status-label">NEXT FEED IN</span><span class="guro-status-stack"><span class="guro-status-value farm-countdown" data-base="${sec}">${foldClock(sec)}</span><span class="guro-status-clock">${foldStamp(r.nextFeedAt, nowMs)}</span></span></div>`;
+}
+function foldFoodsHtml(r) {
+  if (!r.placed || !r.foods.length) return "";
+  const items = r.foods.map((f) => {
+    const done = r.foodFed.indexOf(f) !== -1;
+    return `<span style="display:inline-flex;align-items:center;gap:2px;flex:0 0 auto;white-space:nowrap;"><span class="guro-pet-check guro-frame" style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;box-sizing:border-box;">${done ? CONFIRM_ICON : ""}</span>${cookFoodIcon(f)}</span>`;
+  }).join("");
+  return `<div class="guro-pet-foods" style="display:flex;flex-wrap:nowrap;gap:4px;align-items:center;flex:0 0 auto;margin-left:auto;">${items}</div>`;
+}
+function foldRowHtml(r, nowMs) {
+  let text;
+  let timers;
+  if (!r.placed) {
+    text = "Not placed";
+    timers = "";
+  } else if (r.hungry) {
+    text = `Ready to feed \xB7 ${hungryStatusText(r)}`;
+    timers = penaltyFoldHtml(r, nowMs);
+  } else if (r.fedToday) {
+    text = "";
+    timers = nextFeedFoldHtml(r, nowMs);
+  } else {
+    text = `Another ${r.type} was fed today`;
+    timers = nextFeedFoldHtml(r, nowMs);
+  }
+  return `
+    <div style="width:100%;display:flex;flex-direction:column;gap:2px;padding-top:2px;">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0;">${petImgHtml(r, 36)}<strong style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(r.label)}</strong>${foldFoodsHtml(r)}</div>
+      ${text ? `<div>${escapeHtml(text)}</div>` : ""}
+      ${timers}
+    </div>`;
+}
+function lineHtml2(label, value) {
+  return `<div class="dig-total-row"><span class="dig-total-label">${label}</span><span class="dig-total-val">${value}</span></div>`;
+}
+function fmtFull(ms) {
+  const d = new Date(ms);
+  const wd = d.toLocaleDateString("en-US", { weekday: "short" });
+  const tm = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const md = d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  return `${wd} ${tm} ${md}`;
+}
+function fmtNum(n) {
+  return Number(n).toLocaleString(void 0, { maximumFractionDigits: 2 });
+}
+function foodRowsHtml(r) {
+  if (!r.foods.length) return `<div class="fh-empty">No food requests yet. Sync after the pet is placed.</div>`;
+  return r.foods.map((f, i) => {
+    const done = r.foodFed.indexOf(f) !== -1;
+    const gn = r.gains[i];
+    const expTip = gn.expParts.length ? ` title="${escapeHtml(`${gn.base} base ${gn.expParts.join(" ")}`)}"` : "";
+    const enTip = gn.energyParts.length ? ` title="${escapeHtml(`${gn.base} base ${gn.energyParts.join(" ")}`)}"` : "";
+    const detail = gn.expParts.length || gn.energyParts.length ? `<div style="opacity:.75;font-size:calc(11px * var(--fs-desk,1));">EXP: ${escapeHtml(`${gn.base} ${gn.expParts.join(" ")}`.trim())} \xB7 Energy: ${escapeHtml(`${gn.base} ${gn.energyParts.join(" ")}`.trim())}</div>` : "";
+    return `<div style="display:flex;flex-direction:column;gap:2px;min-width:0;padding:4px 0;">
+      <div style="display:flex;align-items:center;gap:6px;min-width:0;">${cookFoodIcon(f)}<span>${escapeHtml(f)}</span>${done ? `<span style="white-space:nowrap;">${CONFIRM_ICON} Fed</span>` : ""}</div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:nowrap;white-space:nowrap;"><span${expTip}>+${fmtNum(gn.exp)} EXP</span><span${enTip}>+${fmtNum(gn.energy)} Energy</span></div>
+      ${detail}
+    </div>`;
+  }).join("");
+}
+function fetchRowsHtml(r) {
+  if (!r.fetches.length) return "";
+  return r.fetches.map((f) => {
+    const open = r.lvl.level >= f.level;
+    let icon = "";
+    try {
+      icon = getIcon(f.name) || "";
+    } catch (e) {
+      icon = "";
+    }
+    return `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;${open ? "" : "opacity:.6;"}">${icon}<span>${escapeHtml(f.name)}</span><span>Lv ${f.level}</span><span>${open ? `${CONFIRM_ICON} Unlocked` : "Locked"}</span></div>`;
+  }).join("");
+}
+function petBlockHtml(r, nowMs) {
+  const t = r.traits;
+  const badge = r.isNft ? `${getBoostIcon("NFT Pet")} NFT` : "Common";
+  const state2 = !r.placed ? "Not placed" : r.fedToday ? `${CONFIRM_ICON} Fed today` : r.sameTypeFed ? `Another ${r.type} was fed today` : `\u26A0 ${hungryStatusText(r)}`;
+  const lines = [];
+  lines.push(lineHtml2("Level", `${r.lvl.level}`));
+  lines.push(lineHtml2("Experience", `${fmtNum(r.exp)} EXP`));
+  lines.push(lineHtml2("Level progress", `${fmtNum(r.lvl.currentProgress)} / ${fmtNum(r.lvl.between)} (${r.lvl.pct.toFixed(1)}%)`));
+  lines.push(lineHtml2("Next level at", `${fmtNum(r.lvl.nextXP)} EXP`));
+  lines.push(lineHtml2("Energy", `${fmtNum(r.energy)}`));
+  if (r.isNft && r.revealed) lines.push(lineHtml2("Energy multiplier", `\xD7${AURA_ENERGY[t.aura] || 1}`));
+  lines.push(lineHtml2("Status", state2));
+  if (r.placed) lines.push(lineHtml2("Next feeding", r.hungry ? "Ready now" : escapeHtml(foldStamp(r.nextFeedAt, nowMs))));
+  lines.push(lineHtml2("Last fed", r.fedAt > 0 ? escapeHtml(fmtFull(r.fedAt)) : "Never"));
+  if (r.cheeredAt > 0) lines.push(lineHtml2("Last penalty applied", escapeHtml(fmtFull(r.cheeredAt))));
+  if (r.exp > 0 && r.placed) {
+    lines.push(lineHtml2(`Penalty (${r.limitDays}+ days unfed)`, r.neglected ? `\u2212${NEGLECT_PENALTY_EXP} EXP due` : `\u2212${NEGLECT_PENALTY_EXP} EXP on ${escapeHtml(foldStamp(r.penaltyAt, nowMs))}`));
+  } else if (r.exp <= 0) {
+    lines.push(lineHtml2("Penalty", "None at 0 EXP"));
+  }
+  lines.push(lineHtml2("Napping", r.napping ? "Yes, pet it to wake it" : "Awake"));
+  if (r.isNft && r.sameTypeFed) lines.push(lineHtml2("Same type", `Another ${escapeHtml(r.type)} was fed today, so this one can't be fed or penalised today`));
+  if (r.isNft && r.revealed) {
+    lines.push(lineHtml2("Type", escapeHtml(t.type || "")));
+    lines.push(lineHtml2("Fur", escapeHtml(t.fur || "")));
+    lines.push(lineHtml2("Accessory", escapeHtml(t.accessory || "")));
+    lines.push(lineHtml2("Bib", `${escapeHtml(t.bib || "")}${BIB_EXP[t.bib] ? ` (+${BIB_EXP[t.bib]} EXP per feed)` : ""}`));
+    lines.push(lineHtml2("Aura", escapeHtml(t.aura || "")));
+  } else if (r.isNft) {
+    lines.push(lineHtml2("Reveal", "Not revealed yet"));
+  } else if (r.type) {
+    lines.push(lineHtml2("Type", escapeHtml(r.type)));
+  }
+  if (r.categories.length) lines.push(lineHtml2("Categories", r.categories.map(escapeHtml).join(" \xB7 ")));
+  return `
+  <div class="guro-frame guro-pet-block" style="display:flex;flex-direction:column;gap:6px;padding:8px;margin-top:8px;min-width:0;">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
+      ${petImgHtml(r, 80)}
+      <div style="min-width:0;">
+        <div class="card-name">${escapeHtml(r.label)}</div>
+        <div>${badge} \xB7 Lv ${r.lvl.level}</div>
+      </div>
+    </div>
+    <div class="dig-totals">${lines.join("")}</div>
+    <div class="dig-data-label fh-label">Food requests${r.freeFeed ? " \xB7 Paw Aura: feeding costs no food" : ""}</div>
+    ${foodRowsHtml(r)}
+    <div class="dig-data-label fh-label">Fetches</div>
+    ${fetchRowsHtml(r)}
+  </div>`;
+}
+function farmPanelRenderPetsCard(row3, expanded) {
+  bindPetImgFallback();
+  const nowMs = row3.nowMs || Date.now();
+  const badgeHtml = row3.hungryCount > 0 ? `<span class="harvest-badge" style="background:rgba(214,80,80,0.15);color:#c33;">\u26A0 Ready to feed (${row3.hungryCount})</span>` : `<span class="harvest-badge is-ready">\u2705 All fed</span>`;
+  const foldHtml = row3.pets.map((r) => foldRowHtml(r, nowMs)).join("");
+  return `
+  <div class="card animal-merged-card${row3.isReady ? " is-profit" : ""}${expanded ? " expanded" : ""}" data-search="pets" data-fp-category="pete">
+    <div class="card-toggle">
+      <div class="card-name-row">
+        <span class="card-icon">${getBoostIcon("NFT Pet")}</span>
+        <div>
+          <div class="card-name">Pets <span class="fi-count">x${row3.pets.length}</span></div>
+          <div class="card-type-row">${badgeHtml}</div>
+        </div>
+      </div>
+      <div class="card-collapsed-profit">
+        <span class="chev">\u25BE</span>
+      </div>
+      ${foldHtml}
+    </div>
+    <div class="card-details">
+      ${row3.pets.map((r) => petBlockHtml(r, nowMs)).join("")}
+      <div class="boost-mult-note" style="margin-top:8px;">A pet that has not been fed for more than ${NEGLECT_DAYS_COMMON} days (common) or ${NEGLECT_DAYS_NFT} days (NFT) is neglected and loses ${NEGLECT_PENALTY_EXP} EXP. Days are counted in UTC, so the penalty lands at 00:00 UTC.</div>
+    </div>
+  </div>`;
+}
+
 // src/goblin_merchant_icon.js
 var GOBLIN_MERCHANT_ICON = "data:image/webp;base64,UklGRnABAABXRUJQVlA4TGQBAAAvE8AGEBfBJgDAJHPfvWERtA1VyeKfw+dJ2Ea2rQR3d3eogHZ+jWg5GmpkIQzbyLaVfHfDCiAkJ6NI6qAXanDIXgPozH+EaVMJGhEQgRrYuBiPSb4ahz3JUgz2niHTLJPpnJTQL7UEWXrOqwgrMVrwF8L4LG4aXCszk6fxAjMeyFhKemx7W9XfKSvGquA0BgT0ajAyOGwjSZFmbn4Pnpl5849y7zGCroj+T0Aua1rIH9a0QPdeTduj/9Eb7Vfq9hvUX4H6K9Q9+e2wtgbPUtEVAeu2xtw8E00ROGzXmCtA1mSG4chOK2bW75lLOGiemMnkkkUmXDYpYOa9gbnMtUzLYqTb1QLcfPjiIj3lgSpzaVEtZmBnkzxOqTIPXXabwWmFH45S5I5i/9gP0sA1OhQNxYjHnvHJLyowDzQa89gp+X3qFhkP0NgYjUeVS30KTuZjRpg8S4C5kkkaM8pvNuTemrfyRw==";
 
@@ -32548,7 +33111,7 @@ function farmPanelRenderMushroomCard(row3, expanded, ctx) {
 }
 
 // src/skill_reset.js
-var DAY_MS3 = 864e5;
+var DAY_MS4 = 864e5;
 var FREE_RESET_DAYS = 180;
 var BASE_GEM_COST = 200;
 var SKILL_RESET_NAME = "Skill Reset";
@@ -32576,7 +33139,7 @@ function farmPanelComputeSkillResetCard(json, now) {
     if (!Object.keys(skills).length) return null;
     const rawLast = Number(bumpkin.previousFreeSkillResetAt);
     const lastAt = isFinite(rawLast) && rawLast > 0 ? rawLast : 0;
-    const readyAt = lastAt + FREE_RESET_DAYS * DAY_MS3;
+    const readyAt = lastAt + FREE_RESET_DAYS * DAY_MS4;
     const isReady = readyAt <= nowMs;
     const rawPaid = Number(bumpkin.paidSkillResets);
     const paidResets = isFinite(rawPaid) && rawPaid > 0 ? Math.floor(rawPaid) : 0;
@@ -33322,6 +33885,7 @@ function farmPanelRowCardKey(row3) {
   else if (row3.isFishingCard) id = "fishing";
   else if (row3.isCaveMerchantCard) id = "caveMerchant";
   else if (row3.isWeatherItemsCard) id = "weatherItems";
+  else if (row3.isPetsCard) id = "pets";
   return `${cat}:${id}`;
 }
 function farmPanelRowVisible(row3) {
@@ -37174,7 +37738,7 @@ function fpLimitedScopeOfRow(row3) {
   if (!row3) return "";
   if (row3.isCropMachineCard) return "cropmachine";
   if (row3.isAnimalMerged) return String(row3.typeKey || "").toLowerCase();
-  if (row3.isComposterCard || row3.isHoneyCard || row3.isCookingCard || row3.isMycoCard || row3.isMushroomCard || row3.isPeteQuestCard || row3.isFloatingIslandCard || row3.isFishingCard || row3.isCaveMerchantCard || row3.isPowerSkillCard || row3.isSkillResetCard || row3.isWeatherItemsCard) return "";
+  if (row3.isComposterCard || row3.isHoneyCard || row3.isCookingCard || row3.isMycoCard || row3.isMushroomCard || row3.isPeteQuestCard || row3.isFloatingIslandCard || row3.isFishingCard || row3.isCaveMerchantCard || row3.isPowerSkillCard || row3.isSkillResetCard || row3.isWeatherItemsCard || row3.isPetsCard) return "";
   const name = row3.name;
   if (name === "Wood") return "wood";
   if (name === "Oil") return "oil";
@@ -38530,6 +39094,8 @@ function farmPanelComputeInProgressOnce(json) {
   if (caveMerchantCard) allCards.push(caveMerchantCard);
   const weatherItemsCard = farmPanelComputeWeatherItemsCard(json);
   if (weatherItemsCard) allCards.push(weatherItemsCard);
+  const petsCard = farmPanelComputePetsCard(json);
+  if (petsCard) allCards.push(petsCard);
   farmPanelComputePowerSkillCards(json).forEach((card2) => allCards.push(card2));
   const skillResetCard = farmPanelComputeSkillResetCard(json);
   if (skillResetCard) allCards.push(skillResetCard);
@@ -39566,7 +40132,7 @@ function farmPanelCardCategory(row3) {
   if (row3.isMushroomCard || row3.isSkillResetCard) return "pete";
   if (row3.isMycoCard) return "myco";
   if (row3.isPeteQuestCard) return "pete";
-  if (row3.isFloatingIslandCard || row3.isFishingCard || row3.isCaveMerchantCard || row3.isPowerSkillCard || row3.isWeatherItemsCard) return "pete";
+  if (row3.isFloatingIslandCard || row3.isFishingCard || row3.isCaveMerchantCard || row3.isPowerSkillCard || row3.isWeatherItemsCard || row3.isPetsCard) return "pete";
   if (row3.isAnimalMerged) return "animals";
   if (row3.isComposterCard) return "composters";
   if (row3.isHoneyCard) return "beehive";
@@ -39579,7 +40145,7 @@ function farmPanelCardCategory(row3) {
 }
 function farmPanelRowIsReady(row3) {
   if (!row3) return false;
-  if (row3.isPeteQuestCard || row3.isWeatherItemsCard || row3.isFloatingIslandCard || row3.isFishingCard || row3.isCaveMerchantCard || row3.isPowerSkillCard || row3.isSkillResetCard) return !!row3.isReady;
+  if (row3.isPeteQuestCard || row3.isWeatherItemsCard || row3.isPetsCard || row3.isFloatingIslandCard || row3.isFishingCard || row3.isCaveMerchantCard || row3.isPowerSkillCard || row3.isSkillResetCard) return !!row3.isReady;
   return (row3.readyCount || 0) > 0;
 }
 function guroCountdownText(sec) {
@@ -40103,7 +40669,7 @@ function farmPanelRenderMycoCard(row3) {
         <span class="produce-icon">${mycoIcon(i)}</span>
         <span class="produce-name">${i.key}</span>
       </span>`).join("");
-  const foldRowHtml = chipsHtml ? `<div class="animal-fold-row">${chipsHtml}</div>` : "";
+  const foldRowHtml2 = chipsHtml ? `<div class="animal-fold-row">${chipsHtml}</div>` : "";
   const valueBlockHtml = fig && fig.gross > 0 ? guroValueBlockHtml(fig.gross, fig.fee, fmt) : "";
   const itemRows = shown.map((i) => renderAnimalCardProductDetailRow(mycoIcon(i), i.key, i.qty, i.gross, i.fee)).join("");
   const priceRows = shown.map((i) => `<div class="animal-detail-stat"><span class="label">${i.key} Price/Unit</span><span class="value">${fmt(i.unit)} ${FLOWER_ICON}</span></div>`).join("");
@@ -40122,7 +40688,7 @@ function farmPanelRenderMycoCard(row3) {
           <div class="card-type-row">
             <span class="card-type">${row3.recipe ? escapeHtml(row3.recipe) : "1 bin"}</span>
           </div>
-          ${foldRowHtml}${valueBlockHtml}
+          ${foldRowHtml2}${valueBlockHtml}
         </div>
       </div>
       <div class="card-collapsed-profit">
@@ -40436,6 +41002,7 @@ function farmPanelRenderInProgressRowBase(row3) {
   if (row3.isMycoCard) return farmPanelRenderMycoCard(row3);
   if (row3.isPeteQuestCard) return farmPanelRenderPeteQuestCard(row3);
   if (row3.isWeatherItemsCard) return farmPanelRenderWeatherItemsCard(row3);
+  if (row3.isPetsCard) return farmPanelRenderPetsCard(row3, farmPanelExpandedNames.has("pets"));
   if (row3.isFloatingIslandCard) return farmPanelRenderFloatingIslandCard(row3, farmPanelExpandedNames.has("floating-island"));
   if (row3.isFishingCard) return farmPanelRenderFishingCard(row3, farmPanelExpandedNames.has("fishing"));
   if (row3.isCaveMerchantCard) return farmPanelRenderCaveMerchantCard(row3, farmPanelExpandedNames.has("cave-merchant"));
@@ -40720,9 +41287,9 @@ if (farmPanelDebugPetsBtnEl) farmPanelDebugPetsBtnEl.onclick = () => {
     return;
   }
   const g = farmSyncExtractGameState(farmPanelGameState);
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const topBag = asObj3(farmPanelField(g, "pets"));
-  const house = asObj3(farmPanelField(g, "petHouse"));
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const topBag = asObj4(farmPanelField(g, "pets"));
+  const house = asObj4(farmPanelField(g, "petHouse"));
   const heuristic = !topBag || !Object.keys(topBag).length ? farmSyncFindBagByNameHeuristic(g, /^pets$/i, 3) : null;
   const records = typeof farmSyncGetPetRecords === "function" ? farmSyncGetPetRecords(g, true) : {};
   const firstId = Object.keys(records)[0];
@@ -40787,14 +41354,14 @@ if (farmPanelDebugNftPricesBtnEl) farmPanelDebugNftPricesBtnEl.onclick = async (
   const collectiblesSuspects = collectiblesArr.filter((it) => it && looksLikeBudOrPet(it.name));
   const wearablesSuspects = wearablesArr.filter((it) => it && looksLikeBudOrPet(it.name));
   const g = farmPanelGameState ? farmSyncExtractGameState(farmPanelGameState) : null;
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const budsBag = g ? asObj3(farmPanelField(g, "buds")) : null;
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const budsBag = g ? asObj4(farmPanelField(g, "buds")) : null;
   const firstBudId = budsBag ? Object.keys(budsBag)[0] : null;
   const firstBudTraits = firstBudId ? farmSyncExtractBudTraits(budsBag[firstBudId]) : null;
-  const petsRoot = g ? asObj3(farmPanelField(g, "pets")) : null;
-  const petNfts = petsRoot ? asObj3(petsRoot.nfts) : null;
+  const petsRoot = g ? asObj4(farmPanelField(g, "pets")) : null;
+  const petNfts = petsRoot ? asObj4(petsRoot.nfts) : null;
   const firstPetId = petNfts ? Object.keys(petNfts)[0] : null;
-  const firstPetTraitType = firstPetId && asObj3(petNfts[firstPetId]) && asObj3(petNfts[firstPetId].traits) ? petNfts[firstPetId].traits.type : null;
+  const firstPetTraitType = firstPetId && asObj4(petNfts[firstPetId]) && asObj4(petNfts[firstPetId].traits) ? petNfts[firstPetId].traits.type : null;
   const out = {
     "Top-level keys on the /api/v1/nfts response": topLevelKeys,
     "json.buds (array?)": budsArr ? {
@@ -40867,7 +41434,7 @@ if (farmPanelDebugMutantsBtnEl) farmPanelDebugMutantsBtnEl.onclick = () => {
     return;
   }
   const g = farmSyncExtractGameState(farmPanelGameState);
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const chapterName = getCurrentChapterName();
   const chapterMutants = getCurrentChapterMutantSet();
   const inspectJob = (job) => {
@@ -40880,7 +41447,7 @@ if (farmPanelDebugMutantsBtnEl) farmPanelDebugMutantsBtnEl.onclick = () => {
     };
   };
   const flowersField = farmPanelField(g, "flowers");
-  const flowerBeds = asObj3(flowersField && flowersField.flowerBeds) || {};
+  const flowerBeds = asObj4(flowersField && flowersField.flowerBeds) || {};
   const flowerEntries = Object.entries(flowerBeds);
   const flowerOut = flowerEntries.length ? flowerEntries.map(([id, bed]) => ({
     bedId: id,
@@ -50608,8 +51175,8 @@ function ascensionParts(id, rank) {
   return Object.keys(src).map((k) => {
     const v = ascensionRound(src[k][r]);
     const kind = fmt3[k] || (unit === "\xD7" ? "x" : "add");
-    const num = kind === "x" ? `\xD7${v}` : v > 0 ? `+${v}` : `${v}`;
-    return `${num} ${labels[k] || k.split(".").pop()}`;
+    const num2 = kind === "x" ? `\xD7${v}` : v > 0 ? `+${v}` : `${v}`;
+    return `${num2} ${labels[k] || k.split(".").pop()}`;
   });
 }
 function skillAoeNoteForRank(s, rank) {
@@ -54697,9 +55264,9 @@ function getActiveDestructiveWeatherEvent(calendar) {
   return null;
 }
 function computeDestroyedCropPlotIds(g) {
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const cropsBag = asObj3(farmPanelField(g, "crops")) || {};
-  const calendar = asObj3(g && g.calendar);
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const cropsBag = asObj4(farmPanelField(g, "crops")) || {};
+  const calendar = asObj4(g && g.calendar);
   if (weatherOn(g, Date.now())) {
     const lock = greatFreezeLock(g, Date.now());
     if (!lock) return {
@@ -54729,8 +55296,8 @@ function computeDestroyedCropPlotIds(g) {
   };
 }
 function syncWeatherDestructionFromFarmData(g) {
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const cropsBag = asObj3(farmPanelField(g, "crops")) || {};
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const cropsBag = asObj4(farmPanelField(g, "crops")) || {};
   const { activeEvent, destroyedIds } = computeDestroyedCropPlotIds(g);
   const byCrop = {};
   Object.entries(cropsBag).forEach(([plotId, plot]) => {
@@ -57160,9 +57727,9 @@ function applyFarmSkillsOnly(json, fallbackJson) {
     const fallbackAsc = farmSyncGetAscensionLevel(fallbackJson, gFallback);
     if (fallbackAsc > primaryAsc) g = gFallback;
   }
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const skillsFallback = gFallback && gFallback.bumpkin && asObj3(gFallback.bumpkin.skills) || null;
-  const skillsPrimary = g.bumpkin && asObj3(g.bumpkin.skills);
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const skillsFallback = gFallback && gFallback.bumpkin && asObj4(gFallback.bumpkin.skills) || null;
+  const skillsPrimary = g.bumpkin && asObj4(g.bumpkin.skills);
   const skills = skillsPrimary || skillsFallback ? {
     ...skillsFallback || {},
     ...skillsPrimary || {}
@@ -57224,17 +57791,17 @@ function applyFarmSkillsOnly(json, fallbackJson) {
   };
 }
 function farmSyncGetInteriorBagSources(g) {
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const home = asObj3(g && g.home);
-  const interior = asObj3(g && g.interior);
-  const levels = interior ? Object.keys(interior).map((k) => asObj3(interior[k])) : [];
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const home = asObj4(g && g.home);
+  const interior = asObj4(g && g.interior);
+  const levels = interior ? Object.keys(interior).map((k) => asObj4(interior[k])) : [];
   return [home].concat(levels).filter(Boolean);
 }
 function farmSyncGetInteriorCollectiblesMerged(g) {
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const merged = {};
   farmSyncGetInteriorBagSources(g).forEach((bagSource) => {
-    const bag = asObj3(bagSource.collectibles != null ? bagSource.collectibles : bagSource.land && bagSource.land.collectibles);
+    const bag = asObj4(bagSource.collectibles != null ? bagSource.collectibles : bagSource.land && bagSource.land.collectibles);
     if (!bag) return;
     Object.entries(bag).forEach(([name, arr]) => {
       if (!Array.isArray(arr)) return;
@@ -57246,9 +57813,9 @@ function farmSyncGetInteriorCollectiblesMerged(g) {
 var INVENTORY_OWNED_BOOST_NAMES = ["Green Amulet", "Coder", "Gold Rush", "Prospector", "Wrangler", "Barn Manager", "Seed Specialist", "Lumberjack", "Logger", "Discord Mod", "Artist"];
 function farmSyncCollectEquippedAndPlacedNames(g) {
   const names = /* @__PURE__ */ new Set();
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const addEquippedFrom = (bumpkin) => {
-    const equipped = bumpkin && asObj3(bumpkin.equipped);
+    const equipped = bumpkin && asObj4(bumpkin.equipped);
     if (!equipped) return;
     Object.values(equipped).forEach((v) => {
       if (typeof v === "string" && v.trim()) names.add(v.trim());
@@ -57256,20 +57823,20 @@ function farmSyncCollectEquippedAndPlacedNames(g) {
   };
   addEquippedFrom(g && g.bumpkin);
   const farmHands = g && g.farmHands;
-  const farmHandsBumpkins = farmHands && (asObj3(farmHands.bumpkins) || (Array.isArray(farmHands.bumpkins) ? farmHands.bumpkins : null));
+  const farmHandsBumpkins = farmHands && (asObj4(farmHands.bumpkins) || (Array.isArray(farmHands.bumpkins) ? farmHands.bumpkins : null));
   if (farmHandsBumpkins) {
     const list = Array.isArray(farmHandsBumpkins) ? farmHandsBumpkins : Object.values(farmHandsBumpkins);
     list.forEach(addEquippedFrom);
   } else if (Array.isArray(farmHands)) {
     farmHands.forEach(addEquippedFrom);
-  } else if (asObj3(farmHands) && !("bumpkins" in farmHands)) {
+  } else if (asObj4(farmHands) && !("bumpkins" in farmHands)) {
     Object.values(farmHands).forEach(addEquippedFrom);
   }
-  const home = g && asObj3(g.home);
+  const home = g && asObj4(g.home);
   [g, home].concat(farmSyncGetInteriorBagSources(g)).forEach((bagSource) => {
     if (!bagSource) return;
     ["collectibles", "buildings"].forEach((key) => {
-      const bag = asObj3(bagSource[key] != null ? bagSource[key] : bagSource.land && bagSource.land[key]);
+      const bag = asObj4(bagSource[key] != null ? bagSource[key] : bagSource.land && bagSource.land[key]);
       if (!bag) return;
       Object.entries(bag).forEach(([name, arr]) => {
         if (!Array.isArray(arr) || !arr.length) return;
@@ -57282,7 +57849,7 @@ function farmSyncCollectEquippedAndPlacedNames(g) {
       });
     });
   });
-  const inv = asObj3(g && g.inventory);
+  const inv = asObj4(g && g.inventory);
   if (inv) {
     INVENTORY_OWNED_BOOST_NAMES.forEach((name) => {
       const raw = inv[name];
@@ -57293,11 +57860,11 @@ function farmSyncCollectEquippedAndPlacedNames(g) {
   return names;
 }
 function farmSyncHasLifetimeFarmerBanner(g) {
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const home = g && asObj3(g.home);
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const home = g && asObj4(g.home);
   for (const bagSource of [g, home].concat(farmSyncGetInteriorBagSources(g))) {
     if (!bagSource) continue;
-    const bag = asObj3(bagSource.collectibles != null ? bagSource.collectibles : bagSource.land && bagSource.land.collectibles);
+    const bag = asObj4(bagSource.collectibles != null ? bagSource.collectibles : bagSource.land && bagSource.land.collectibles);
     const arr = bag && bag["Lifetime Farmer Banner"];
     if (!Array.isArray(arr)) continue;
     if (arr.some((inst) => !inst || typeof inst !== "object" || !inst.removedAt)) return true;
@@ -57334,12 +57901,12 @@ function farmSyncHasVipBeetleBonus(g, at) {
 }
 var TRADING_SHRINE_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1e3;
 function farmSyncIsTradingShrineActive(g) {
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const home = g && asObj3(g.home);
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const home = g && asObj4(g.home);
   const now = Date.now();
   for (const bagSource of [g, home].concat(farmSyncGetInteriorBagSources(g))) {
     if (!bagSource) continue;
-    const bag = asObj3(bagSource.collectibles != null ? bagSource.collectibles : bagSource.land && bagSource.land.collectibles);
+    const bag = asObj4(bagSource.collectibles != null ? bagSource.collectibles : bagSource.land && bagSource.land.collectibles);
     const arr = bag && bag["Trading Shrine"];
     if (!Array.isArray(arr)) continue;
     for (const inst of arr) {
@@ -57352,7 +57919,7 @@ function farmSyncIsTradingShrineActive(g) {
   return false;
 }
 function farmSyncGetLimitedTimeBoostStatus(g, name, durationMs) {
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const status = {
     quantity: 0,
     activeCount: 0,
@@ -57360,8 +57927,8 @@ function farmSyncGetLimitedTimeBoostStatus(g, name, durationMs) {
   };
   if (!g) return status;
   const now = Date.now();
-  const buffsBag = asObj3(farmPanelField(g, "buffs"));
-  const buffEntry = buffsBag ? asObj3(buffsBag[name]) : null;
+  const buffsBag = asObj4(farmPanelField(g, "buffs"));
+  const buffEntry = buffsBag ? asObj4(buffsBag[name]) : null;
   if (buffEntry && typeof buffEntry.startedAt === "number") {
     const buffDuration = typeof buffEntry.durationMS === "number" ? buffEntry.durationMS : durationMs;
     const buffRemaining = buffEntry.startedAt + buffDuration - now;
@@ -57373,15 +57940,15 @@ function farmSyncGetLimitedTimeBoostStatus(g, name, durationMs) {
     }
     return status;
   }
-  const inv = asObj3(farmPanelField(g, "inventory"));
+  const inv = asObj4(farmPanelField(g, "inventory"));
   if (inv && inv[name] != null) {
     const q = typeof inv[name] === "string" ? parseFloat(inv[name]) : Number(inv[name]);
     if (!isNaN(q)) status.quantity = q;
   }
-  const home = asObj3(g.home);
+  const home = asObj4(g.home);
   for (const bagSource of [g, home].concat(farmSyncGetInteriorBagSources(g))) {
     if (!bagSource) continue;
-    const bag = asObj3(bagSource.collectibles != null ? bagSource.collectibles : bagSource.land && bagSource.land.collectibles);
+    const bag = asObj4(bagSource.collectibles != null ? bagSource.collectibles : bagSource.land && bagSource.land.collectibles);
     const arr = bag && bag[name];
     if (!Array.isArray(arr)) continue;
     for (const inst of arr) {
@@ -57541,9 +58108,9 @@ var FACTION_QUIVER_BOOST_IDS = ["faction_wings", "faction_quiver", "faction_quiv
 var FACTION_SHIELD_BOOST_IDS = ["faction_shield_res"];
 var FACTION_MEDALLION_BOOST_IDS = ["faction_medallion_cook"];
 function applyFarmAnimalAffectionToolsOnly(json) {
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const g = farmSyncExtractGameState(json);
-  const inv = asObj3(g && g.inventory) || {};
+  const inv = asObj4(g && g.inventory) || {};
   let changed = false;
   Object.keys(ANIMAL_LOVE_TOOL_LABELS).forEach((key) => {
     const label = ANIMAL_LOVE_TOOL_LABELS[key];
@@ -57560,9 +58127,9 @@ function applyFarmAnimalAffectionToolsOnly(json) {
   };
 }
 function applyFarmGreenThumbLegacyOnly(json) {
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const g = farmSyncExtractGameState(json);
-  const inv = asObj3(g && g.inventory) || {};
+  const inv = asObj4(g && g.inventory) || {};
   const raw = inv["Green Thumb"];
   const qty = typeof raw === "string" ? parseFloat(raw) : Number(raw);
   const owned = !isNaN(qty) && qty > 0;
@@ -57691,10 +58258,10 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
     touched: false
   };
   const g = farmSyncExtractGameState(json);
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const plotsBags = [g.crops, g.trees, g.stones, g.iron, g.gold, g.crimstones, g.oilReserves, g.lavaPits, g.saltFarm, g.sculptures, g.stock, g.flowers, g.fruitPatches, g.greenhouse, farmPanelField(g, "henHouse"), farmPanelField(g, "barn")];
-  const basicLandVal = asObj3(g.inventory) ? g.inventory["Basic Land"] : void 0;
-  const plotsLenSig = plotsBags.map((v) => asObj3(v) ? Object.keys(v).length : 0).join(",") + "|" + basicLandVal;
+  const basicLandVal = asObj4(g.inventory) ? g.inventory["Basic Land"] : void 0;
+  const plotsLenSig = plotsBags.map((v) => asObj4(v) ? Object.keys(v).length : 0).join(",") + "|" + basicLandVal;
   let plotsSig;
   if (plotsLenSig === __lastPlotsLenSig) {
     plotsSig = JSON.stringify({
@@ -57726,7 +58293,7 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
   __lastPlotsSig = plotsSig;
   __saveSyncSigs();
   let touched = false;
-  globalPlotCount = Object.keys(asObj3(g.crops) || {}).length;
+  globalPlotCount = Object.keys(asObj4(g.crops) || {}).length;
   saveGlobalPlotCount();
   globalPlotCountTouched = true;
   saveGlobalPlotCountTouched();
@@ -57746,7 +58313,7 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
     }
   }
   {
-    const inv = asObj3(g.inventory) || {};
+    const inv = asObj4(g.inventory) || {};
     const basicLandRaw = inv["Basic Land"];
     const basicLand = typeof basicLandRaw === "string" ? parseFloat(basicLandRaw) : Number(basicLandRaw);
     if (!isNaN(basicLand)) {
@@ -57762,7 +58329,7 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
     Crimstone: "crimstones"
   };
   Object.entries(resourceBagKeys).forEach(([resName, bagKey]) => {
-    const bag = asObj3(g[bagKey]) || {};
+    const bag = asObj4(g[bagKey]) || {};
     if (isTieredResource(resName)) {
       const t = getNodeTierCounts(resName);
       t.base = 0;
@@ -57780,10 +58347,10 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
       setNodeCount(resName, Object.keys(bag).length);
     }
   });
-  setNodeCount("Oil", Object.keys(asObj3(g.oilReserves) || {}).length);
-  setNodeCount("Lava Pit", Object.keys(asObj3(g.lavaPits) || {}).length);
+  setNodeCount("Oil", Object.keys(asObj4(g.oilReserves) || {}).length);
+  setNodeCount("Lava Pit", Object.keys(asObj4(g.lavaPits) || {}).length);
   {
-    const saltFarmObj = asObj3(g.saltFarm);
+    const saltFarmObj = asObj4(g.saltFarm);
     const level2 = saltFarmObj && (typeof saltFarmObj.level === "number" ? saltFarmObj.level : typeof saltFarmObj.level === "string" && saltFarmObj.level.trim() && !isNaN(Number(saltFarmObj.level)) ? Number(saltFarmObj.level) : null);
     if (level2 != null && typeof setSaltFarmLevel === "function") {
       setSaltFarmLevel(level2);
@@ -57797,8 +58364,8 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
     }
   }
   {
-    const sculpturesObj = asObj3(g.sculptures);
-    const saltSculptureObj = sculpturesObj && asObj3(sculpturesObj["Salt Sculpture"]);
+    const sculpturesObj = asObj4(g.sculptures);
+    const saltSculptureObj = sculpturesObj && asObj4(sculpturesObj["Salt Sculpture"]);
     const sculptLevelRaw = saltSculptureObj && saltSculptureObj.level;
     const sculptLevel = typeof sculptLevelRaw === "number" ? sculptLevelRaw : typeof sculptLevelRaw === "string" && sculptLevelRaw.trim() && !isNaN(Number(sculptLevelRaw)) ? Number(sculptLevelRaw) : null;
     if (sculptLevel != null && typeof setSculptureLevel === "function") {
@@ -57806,13 +58373,13 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
     }
   }
   {
-    const stockObj = asObj3(g.stock);
+    const stockObj = asObj4(g.stock);
     if (stockObj) {
       const parsed = {};
       Object.keys(stockObj).forEach((k) => {
         const v = stockObj[k];
-        const num = typeof v === "number" ? v : typeof v === "string" && v.trim() && !isNaN(Number(v)) ? Number(v) : null;
-        if (num != null) parsed[k] = num;
+        const num2 = typeof v === "number" ? v : typeof v === "string" && v.trim() && !isNaN(Number(v)) ? Number(v) : null;
+        if (num2 != null) parsed[k] = num2;
       });
       if (Object.keys(parsed).length) {
         syncedItemStock = parsed;
@@ -57821,12 +58388,12 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
     }
   }
   {
-    const flowers = asObj3(g.flowers);
-    const bedsBag = flowers && asObj3(flowers.flowerBeds) || {};
+    const flowers = asObj4(g.flowers);
+    const bedsBag = flowers && asObj4(flowers.flowerBeds) || {};
     setHiveCount(Object.keys(bedsBag).length);
   }
   {
-    const fruitBag = asObj3(g.fruitPatches) || {};
+    const fruitBag = asObj4(g.fruitPatches) || {};
     const patchTotal = Object.keys(fruitBag).length;
     const freshFruitCounts = {};
     Object.keys(BASE_FRUITS).forEach((n) => {
@@ -57836,8 +58403,8 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
     saveFruitCounts();
   }
   {
-    const greenhouse = asObj3(g.greenhouse);
-    const potsBag = greenhouse && asObj3(greenhouse.pots) || {};
+    const greenhouse = asObj4(g.greenhouse);
+    const potsBag = greenhouse && asObj4(greenhouse.pots) || {};
     const freshGreenhouseCounts = {};
     Object.keys(BASE_GREENHOUSE).forEach((n) => {
       freshGreenhouseCounts[n] = 0;
@@ -57858,7 +58425,7 @@ function applyFarmPlotsNodesOnly(json, hasFullData) {
   }
   const ANIMAL_TYPES_TO_SYNC = ["chicken", "sheep", "cow", "pig"];
   ANIMAL_TYPES_TO_SYNC.forEach((type) => {
-    const bag = asObj3(farmSyncGetAnimalRecords(g, type)) || {};
+    const bag = asObj4(farmSyncGetAnimalRecords(g, type)) || {};
     if (!animalCounts[type]) animalCounts[type] = {
       level: 1,
       qty: 0
@@ -59236,9 +59803,9 @@ $("farmPanelDebugFertBtn").onclick = () => {
     return;
   }
   const g = farmSyncExtractGameState(farmPanelGameState);
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const firstOf = (bag) => {
-    const obj = asObj3(bag);
+    const obj = asObj4(bag);
     if (!obj) return "(bag missing)";
     const entries = Object.values(obj);
     return entries.length ? entries[0] : "(bag empty)";
@@ -59305,12 +59872,12 @@ $("farmPanelDebugCrowBtn").onclick = () => {
     return;
   }
   const g = farmSyncExtractGameState(farmPanelGameState);
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const mainCollectibles = asObj3(farmPanelField(g, "collectibles")) || {};
-  const home = asObj3(g && g.home);
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const mainCollectibles = asObj4(farmPanelField(g, "collectibles")) || {};
+  const home = asObj4(g && g.home);
   const homeCollectibles = farmSyncGetInteriorCollectiblesMerged(g);
-  const cropsBag = asObj3(farmPanelField(g, "crops")) || {};
-  const skills = asObj3(g && g.bumpkin && g.bumpkin.skills) || {};
+  const cropsBag = asObj4(farmPanelField(g, "crops")) || {};
+  const skills = asObj4(g && g.bumpkin && g.bumpkin.skills) || {};
   const hasSkill = (name) => Object.keys(skills).some((sn) => sn.trim().toLowerCase() === name.trim().toLowerCase());
   const lines = [];
   Object.entries(CROW_AOE_DEFS).forEach(([boostId, def]) => {
@@ -59453,8 +60020,8 @@ $("farmPanelDebugGnomeBtn").onclick = () => {
   }
   const g = farmSyncExtractGameState(farmPanelGameState);
   const lines = [];
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const mainCollectibles = asObj3(farmPanelField(g, "collectibles")) || {};
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const mainCollectibles = asObj4(farmPanelField(g, "collectibles")) || {};
   ["Gnome", "Cobalt", "Clementine"].forEach((name) => {
     lines.push(`
 ===== ${name} =====`);
@@ -59484,7 +60051,7 @@ $("farmPanelDebugGnomeBtn").onclick = () => {
   if (gnomePos) {
     lines.push("\n===== Plot directly above Gnome (the only plot the boost can ever apply to) =====");
     lines.push(`Expected plot coordinates: x:${gnomePos.x}, y:${gnomePos.y - 1}`);
-    const cropsBag = asObj3(farmPanelField(g, "crops")) || {};
+    const cropsBag = asObj4(farmPanelField(g, "crops")) || {};
     const match = Object.entries(cropsBag).find(([, plot]) => plot && plot.x === gnomePos.x && plot.y === gnomePos.y - 1);
     if (!match) {
       lines.push("No crop plot found at that exact coordinate \u2014 either nothing is planted there, or the plot's own x/y in your sync data doesn't match the Gnome's x/y-1.");
@@ -59497,7 +60064,7 @@ $("farmPanelDebugGnomeBtn").onclick = () => {
         lines.push(`Tier of "${cropName}" = ${tierLabel} (Gnome only boosts Medium/Advanced tier crops)`);
         const bonus = farmPanelGnomeAOEBonus(g, plot);
         lines.push(`farmPanelGnomeAOEBonus(g, plot) = ${bonus}`);
-        const aoeState = asObj3(farmPanelField(g, "aoe")) || {};
+        const aoeState = asObj4(farmPanelField(g, "aoe")) || {};
         lines.push(`g.aoe["Gnome"] raw = ${JSON.stringify(aoeState["Gnome"])}`);
       }
     }
@@ -59567,9 +60134,9 @@ $("farmPanelDebugFactionBtn").onclick = () => {
     return;
   }
   const g = farmSyncExtractGameState(farmPanelGameState);
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const lines = [];
-  const equipped = g && g.bumpkin && asObj3(g.bumpkin.equipped);
+  const equipped = g && g.bumpkin && asObj4(g.bumpkin.equipped);
   lines.push("===== g.bumpkin.equipped (raw) =====");
   lines.push(equipped ? JSON.stringify(equipped, null, 2) : "(missing \u2014 g.bumpkin.equipped is not an object)");
   lines.push("\n===== g.farmHands (raw shape check) =====");
@@ -59577,7 +60144,7 @@ $("farmPanelDebugFactionBtn").onclick = () => {
   if (!farmHandsRaw) {
     lines.push("(missing \u2014 g.farmHands is not present on this payload)");
   } else {
-    const fhBumpkinsObj = asObj3(farmHandsRaw.bumpkins);
+    const fhBumpkinsObj = asObj4(farmHandsRaw.bumpkins);
     const fhBumpkinsArr = Array.isArray(farmHandsRaw.bumpkins) ? farmHandsRaw.bumpkins : null;
     let fhList = [];
     if (fhBumpkinsObj) {
@@ -59589,18 +60156,18 @@ $("farmPanelDebugFactionBtn").onclick = () => {
     } else if (Array.isArray(farmHandsRaw)) {
       fhList = farmHandsRaw.map((b, i) => [String(i), b]);
       lines.push(`g.farmHands itself is an ARRAY with ${fhList.length} entr${fhList.length === 1 ? "y" : "ies"}.`);
-    } else if (asObj3(farmHandsRaw)) {
+    } else if (asObj4(farmHandsRaw)) {
       fhList = Object.entries(farmHandsRaw);
       lines.push(`g.farmHands itself is an OBJECT (no .bumpkins key) with ${fhList.length} entr${fhList.length === 1 ? "y" : "ies"}.`);
     } else {
       lines.push("g.farmHands is present but not an object/array this tool recognizes: " + typeof farmHandsRaw);
     }
     fhList.forEach(([id, bumpkin]) => {
-      const eq = bumpkin && asObj3(bumpkin.equipped);
+      const eq = bumpkin && asObj4(bumpkin.equipped);
       lines.push(`  farm hand [${id}] equipped: ${eq ? JSON.stringify(eq) : "(no .equipped object)"}`);
     });
   }
-  const inv = asObj3(g && g.inventory);
+  const inv = asObj4(g && g.inventory);
   lines.push('\n===== g.inventory["Green Amulet"] (raw) =====');
   if (!inv) {
     lines.push("(missing \u2014 g.inventory is not an object)");
@@ -59995,8 +60562,8 @@ function clearManualBudsAndPets() {
   }
 }
 function syncBudsFromFarmData(g) {
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const budsBag = asObj3(farmPanelField(g, "buds")) || {};
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const budsBag = asObj4(farmPanelField(g, "buds")) || {};
   const realBudIds = Object.keys(budsBag);
   const touched = {
     greenhouse: false,
@@ -60130,10 +60697,10 @@ function farmSyncGetPlotFertName(plot, subKey) {
   return null;
 }
 function syncFertilizersFromFarmData(g) {
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const foundIds = /* @__PURE__ */ new Set();
   const scanBag = (bag, subKey) => {
-    const obj = asObj3(bag);
+    const obj = asObj4(bag);
     if (!obj) return;
     Object.values(obj).forEach((plot) => {
       const fertName = farmSyncGetPlotFertName(plot, subKey);
@@ -60267,12 +60834,12 @@ function farmSyncGetCoords(obj) {
   };
 }
 function syncCrowAoeOverrides(g) {
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const mainCollectibles = asObj3(farmPanelField(g, "collectibles")) || {};
-  const home = asObj3(g && g.home);
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const mainCollectibles = asObj4(farmPanelField(g, "collectibles")) || {};
+  const home = asObj4(g && g.home);
   const homeCollectibles = farmSyncGetInteriorCollectiblesMerged(g);
-  const cropsBag = asObj3(farmPanelField(g, "crops")) || {};
-  const skills = asObj3(g && g.bumpkin && g.bumpkin.skills) || {};
+  const cropsBag = asObj4(farmPanelField(g, "crops")) || {};
+  const skills = asObj4(g && g.bumpkin && g.bumpkin.skills) || {};
   const hasSkill = (name) => Object.keys(skills).some((sn) => sn.trim().toLowerCase() === name.trim().toLowerCase());
   let anyChange = false;
   Object.entries(CROW_AOE_DEFS).forEach(([boostId, def]) => {
@@ -66702,17 +67269,17 @@ function esBigIntPow(base, exp) {
   }
   return result;
 }
-function esBigFloorDiv(num, den) {
-  return num / den;
+function esBigFloorDiv(num2, den) {
+  return num2 / den;
 }
-function esBigRoundHalfUpDiv(num, den) {
-  const q = num / den;
-  const r = num % den;
+function esBigRoundHalfUpDiv(num2, den) {
+  const q = num2 / den;
+  const r = num2 % den;
   return r * 2n >= den ? q + 1n : q;
 }
-function esBigCeilToTenDiv(num, den) {
-  const q = num / den;
-  const r = num % den;
+function esBigCeilToTenDiv(num2, den) {
+  const q = num2 / den;
+  const r = num2 % den;
   const ceilVal = r > 0n ? q + 1n : q;
   const rem = ceilVal % 10n;
   return rem === 0n ? ceilVal : ceilVal + (10n - rem);
@@ -66908,16 +67475,16 @@ function esGenerateSpiral(n) {
   }];
   let row3 = 0, col = 0;
   const dirs = [[0, 1], [-1, 0], [0, -1], [1, 0]];
-  let dirIndex = 0, runLength = 1, num = 1;
-  while (num < n) {
-    for (let r = 0; r < 2 && num < n; r++) {
+  let dirIndex = 0, runLength = 1, num2 = 1;
+  while (num2 < n) {
+    for (let r = 0; r < 2 && num2 < n; r++) {
       const d = dirs[dirIndex];
-      for (let s = 0; s < runLength && num < n; s++) {
+      for (let s = 0; s < runLength && num2 < n; s++) {
         row3 += d[0];
         col += d[1];
-        num += 1;
+        num2 += 1;
         cells.push({
-          num,
+          num: num2,
           row: row3,
           col
         });
@@ -67403,8 +67970,8 @@ function esClampSection(which) {
 function esDetectCollectiblePlaced(name) {
   if (!farmPanelGameState || typeof farmSyncExtractGameState !== "function") return false;
   const g = farmSyncExtractGameState(farmPanelGameState);
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const main = asObj3(typeof farmPanelField === "function" ? farmPanelField(g, "collectibles") : g && g.collectibles) || {};
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const main = asObj4(typeof farmPanelField === "function" ? farmPanelField(g, "collectibles") : g && g.collectibles) || {};
   const homeCollectibles = farmSyncGetInteriorCollectiblesMerged(g);
   const a = main[name];
   const b = homeCollectibles[name];
@@ -67414,8 +67981,8 @@ function esDetectCollectiblePlaced(name) {
 function esDetectWearableEquipped(name) {
   if (!farmPanelGameState || typeof farmSyncExtractGameState !== "function") return false;
   const g = farmSyncExtractGameState(farmPanelGameState);
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  const equipped = g && g.bumpkin && asObj3(g.bumpkin.equipped);
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const equipped = g && g.bumpkin && asObj4(g.bumpkin.equipped);
   if (!equipped) return false;
   return Object.values(equipped).some((v) => typeof v === "string" && v.trim() === name);
 }
@@ -74731,11 +75298,11 @@ function farmSyncExtractPetTraits(pet) {
   };
 }
 function farmSyncFlattenPetBag(topBag, merged) {
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   if (!topBag) return;
   Object.keys(topBag).forEach((catKey) => {
     if (catKey !== "common" && catKey !== "nfts") return;
-    const cat = asObj3(topBag[catKey]);
+    const cat = asObj4(topBag[catKey]);
     if (!cat) return;
     Object.keys(cat).forEach((petKey) => {
       const id = catKey + ":" + petKey;
@@ -74744,12 +75311,12 @@ function farmSyncFlattenPetBag(topBag, merged) {
   });
 }
 function farmSyncGetPetRecords(g, allowHeuristic) {
-  const asObj3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  const asObj4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : null;
   const merged = {};
-  farmSyncFlattenPetBag(asObj3(farmPanelField(g, "pets")), merged);
+  farmSyncFlattenPetBag(asObj4(farmPanelField(g, "pets")), merged);
   if (!Object.keys(merged).length) {
     const found = farmSyncFindBagByNameHeuristic(g, /^pets$/i, 4);
-    if (found) farmSyncFlattenPetBag(asObj3(found.value), merged);
+    if (found) farmSyncFlattenPetBag(asObj4(found.value), merged);
   }
   return merged;
 }
@@ -77871,7 +78438,7 @@ function potionLoadDayLog() {
     raw = null;
   }
   const o = raw && typeof raw === "object" ? raw : {};
-  const num = (v) => Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : 0;
+  const num2 = (v) => Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : 0;
   const used = /* @__PURE__ */ new Set();
   const days = [];
   (Array.isArray(o.days) ? o.days : []).filter((x) => x && Number.isFinite(Number(x.d))).sort((a, b) => a.d - b.d).forEach((x) => {
@@ -77880,8 +78447,8 @@ function potionLoadDayLog() {
     if (ok) used.add(sl);
     days.push({
       d: Math.floor(Number(x.d)),
-      e: num(x.e),
-      c: num(x.c),
+      e: num2(x.e),
+      c: num2(x.c),
       s: ok ? sl : -1
     });
   });
@@ -77898,8 +78465,8 @@ function potionLoadDayLog() {
     days,
     next,
     life: {
-      e: num(life.e),
-      c: num(life.c)
+      e: num2(life.e),
+      c: num2(life.c)
     }
   };
 }
@@ -80841,7 +81408,7 @@ var memStore = null;
 function utcDay4(ms) {
   return new Date(ms).toISOString().slice(0, 10);
 }
-function utcDayStart(ms) {
+function utcDayStart2(ms) {
   const d = new Date(ms);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 }
@@ -81465,7 +82032,7 @@ function trackCooking(g, rec, fresh, now) {
   const cook = rec.cook || (rec.cook = carryCook(null));
   if (!cook.bld || typeof cook.bld !== "object") cook.bld = {};
   if (!cook.hint || typeof cook.hint !== "object") cook.hint = {};
-  const start = utcDayStart(now);
+  const start = utcDayStart2(now);
   const present = new Set(res.present);
   const cur = {};
   const seen = {};
@@ -81941,7 +82508,7 @@ function dailyHarvestTrack(g, farmId) {
   if (!g || typeof g !== "object") return;
   const now = Date.now();
   const today = utcDay4(now);
-  const start = utcDayStart(now);
+  const start = utcDayStart2(now);
   const store = freshStore();
   const fid = String(farmId || store.__last || "");
   if (!fid) return;
@@ -82770,7 +83337,7 @@ function dailyHarvestBadgeHtml(groupKey, kind, iconHtml2, farmId) {
   return `<span class="daily-harvest-badge guro-frame dh-${kind}" role="button" tabindex="0" data-dh-key="${escapeAttr(groupKey)}" data-dh-kind="${kind}" data-dh-farm="${escapeAttr(farmId || "")}"><span class="dh-ord">${info.estimated ? "~" : ""}${info.rounds}x</span><span class="dh-icon">${iconHtml2 || ""}${effectSvg(kind)}</span></span>`;
 }
 function formatResetIn(now) {
-  const next = utcDayStart(now) + 864e5;
+  const next = utcDayStart2(now) + 864e5;
   const mins = Math.max(0, Math.floor((next - now) / 6e4));
   const h = Math.floor(mins / 60);
   const m = mins % 60;
