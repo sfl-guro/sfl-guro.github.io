@@ -20,6 +20,8 @@ import { potionTrackFromState, digStreakTrackFromState, farmSyncHasVipBeetleBonu
 
 import { caveTrackFromState } from "./cave_track.js";
 
+import { farmPanelComputePetsCard, farmPanelRenderPetsCard } from "./pets_card.js";
+
 import { farmPanelComputeCaveMerchantCard, farmPanelRenderCaveMerchantCard, caveMerchantMiniIconHtml, caveMerchantClock } from "./cave_merchant_card.js";
 
 import { farmPanelComputeMushroomCards, farmPanelRenderMushroomCard } from "./mushroom_card.js";
@@ -337,7 +339,7 @@ export function farmPanelCategoryVisible(id) {
 export function farmPanelRowCardKey(row) {
   const cat = farmPanelRowFilterCategory(row);
   let id = row.name;
-  if (row.isAnimalMerged) id = row.typeKey; else if (row.isComposterCard) id = row.composterName; else if (row.isCookingCard) id = row.cookingBuilding; else if (row.isCropMachineCard) id = "Crop Machine"; else if (row.isMushroomCard) id = row.name; else if (row.isMycoCard) id = "myco"; else if (row.isPeteQuestCard) id = "pete"; else if (row.isFloatingIslandCard) id = "floating"; else if (row.isFishingCard) id = "fishing"; else if (row.isCaveMerchantCard) id = "caveMerchant"; else if (row.isWeatherItemsCard) id = "weatherItems";
+  if (row.isAnimalMerged) id = row.typeKey; else if (row.isComposterCard) id = row.composterName; else if (row.isCookingCard) id = row.cookingBuilding; else if (row.isCropMachineCard) id = "Crop Machine"; else if (row.isMushroomCard) id = row.name; else if (row.isMycoCard) id = "myco"; else if (row.isPeteQuestCard) id = "pete"; else if (row.isFloatingIslandCard) id = "floating"; else if (row.isFishingCard) id = "fishing"; else if (row.isCaveMerchantCard) id = "caveMerchant"; else if (row.isWeatherItemsCard) id = "weatherItems"; else if (row.isPetsCard) id = "pets";
   return `${cat}:${id}`;
 }
 
@@ -4405,7 +4407,7 @@ function fpLimitedScopeOfRow(row) {
   if (!row) return "";
   if (row.isCropMachineCard) return "cropmachine";
   if (row.isAnimalMerged) return String(row.typeKey || "").toLowerCase();
-  if (row.isComposterCard || row.isHoneyCard || row.isCookingCard || row.isMycoCard || row.isMushroomCard || row.isPeteQuestCard || row.isFloatingIslandCard || row.isFishingCard || row.isCaveMerchantCard || row.isPowerSkillCard || row.isSkillResetCard || row.isWeatherItemsCard) return "";
+  if (row.isComposterCard || row.isHoneyCard || row.isCookingCard || row.isMycoCard || row.isMushroomCard || row.isPeteQuestCard || row.isFloatingIslandCard || row.isFishingCard || row.isCaveMerchantCard || row.isPowerSkillCard || row.isSkillResetCard || row.isWeatherItemsCard || row.isPetsCard) return "";
   const name = row.name;
   if (name === "Wood") return "wood";
   if (name === "Oil") return "oil";
@@ -5778,6 +5780,8 @@ function farmPanelComputeInProgressOnce(json) {
   if (caveMerchantCard) allCards.push(caveMerchantCard);
   const weatherItemsCard = farmPanelComputeWeatherItemsCard(json);
   if (weatherItemsCard) allCards.push(weatherItemsCard);
+  const petsCard = farmPanelComputePetsCard(json);
+  if (petsCard) allCards.push(petsCard);
   farmPanelComputePowerSkillCards(json).forEach(card => allCards.push(card));
   const skillResetCard = farmPanelComputeSkillResetCard(json);
   if (skillResetCard) allCards.push(skillResetCard);
@@ -6838,7 +6842,7 @@ function farmPanelCardCategory(row) {
   if (row.isMushroomCard || row.isSkillResetCard) return "pete";
   if (row.isMycoCard) return "myco";
   if (row.isPeteQuestCard) return "pete";
-  if (row.isFloatingIslandCard || row.isFishingCard || row.isCaveMerchantCard || row.isPowerSkillCard || row.isWeatherItemsCard) return "pete";
+  if (row.isFloatingIslandCard || row.isFishingCard || row.isCaveMerchantCard || row.isPowerSkillCard || row.isWeatherItemsCard || row.isPetsCard) return "pete";
   if (row.isAnimalMerged) return "animals";
   if (row.isComposterCard) return "composters";
   if (row.isHoneyCard) return "beehive";
@@ -6852,7 +6856,7 @@ function farmPanelCardCategory(row) {
 
 export function farmPanelRowIsReady(row) {
   if (!row) return false;
-  if (row.isPeteQuestCard || row.isWeatherItemsCard || row.isFloatingIslandCard || row.isFishingCard || row.isCaveMerchantCard || row.isPowerSkillCard || row.isSkillResetCard) return !!row.isReady;
+  if (row.isPeteQuestCard || row.isWeatherItemsCard || row.isPetsCard || row.isFloatingIslandCard || row.isFishingCard || row.isCaveMerchantCard || row.isPowerSkillCard || row.isSkillResetCard) return !!row.isReady;
   return (row.readyCount || 0) > 0;
 }
 
@@ -7585,6 +7589,7 @@ function farmPanelRenderInProgressRowBase(row) {
   if (row.isMycoCard) return farmPanelRenderMycoCard(row);
   if (row.isPeteQuestCard) return farmPanelRenderPeteQuestCard(row);
   if (row.isWeatherItemsCard) return farmPanelRenderWeatherItemsCard(row);
+  if (row.isPetsCard) return farmPanelRenderPetsCard(row, farmPanelExpandedNames.has("pets"));
   if (row.isFloatingIslandCard) return farmPanelRenderFloatingIslandCard(row, farmPanelExpandedNames.has("floating-island"));
   if (row.isFishingCard) return farmPanelRenderFishingCard(row, farmPanelExpandedNames.has("fishing"));
   if (row.isCaveMerchantCard) return farmPanelRenderCaveMerchantCard(row, farmPanelExpandedNames.has("cave-merchant"));

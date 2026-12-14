@@ -16756,3 +16756,9 @@ html body .hive-stall-ico img, html body .hive-stall-ico svg{ width:22px; height
 .rc-lure-comp-head{ display:flex; align-items:center; gap:6px; }
 .rc-lure-comp-head img{ width:18px; height:18px; image-rendering:pixelated; flex:0 0 auto; }
 .rc-lure-mats{ display:flex; flex-direction:column; gap:6px; }
+
+.guro-pet-block{ background:rgba(0,0,0,0.06); }
+body.sfl-theme .guro-pet-block.guro-frame{ background:var(--sfl-outer) !important; color:var(--sfl-text); }
+
+.guro-pet-foods img:not(.guro-confirm-icon){ width:24px !important; height:24px !important; }
+.guro-pet-foods .guro-confirm-icon{ width:10px; height:9px; }
