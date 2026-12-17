@@ -34186,11 +34186,33 @@ export const PET_BASE_XP_ENERGY = {
   hard: 300
 };
 
+export const PET_REQUEST_FOOD_XP = {
+  easy: { "Mashed Potato": 10, "Rhubarb Tart": 10, "Pumpkin Soup": 10, "Reindeer Carrot": 15, "Bumpkin Broth": 20, Popcorn: 30, "Sunflower Crunch": 15, "Roast Veggies": 25, "Club Sandwich": 25, "Fruit Salad": 30, Cheese: 10, "Quick Juice": 20, "Carrot Juice": 30, "Purple Smoothie": 30 },
+  medium: { "Boiled Eggs": 50, "Cabbers n Mash": 65, "Fried Tofu": 85, "Kale Stew": 85, "Cauliflower Burger": 65, "Bumpkin Salad": 70, "Goblin's Treat": 95, Pancakes: 135, "Bumpkin ganoush": 135, "Tofu Scramble": 130, "Sunflower Cake": 95, Cornbread: 105, "Pumpkin Cake": 105, "Potato Cake": 105, "Apple Pie": 110, "Orange Cake": 115, "Carrot Cake": 115, "Fermented Carrots": 65, "Blueberry Jam": 95, Sauerkraut: 95, "Fancy Fries": 130, "Orange Juice": 80, "Apple Juice": 95, "Power Smoothie": 115, "Bumpkin Detox": 130, "Sour Shake": 130 },
+  hard: { "Kale Omelette": 175, "Rice Bun": 255, Antipasto: 275, "Pizza Margherita": 515, "Bumpkin Roast": 250, "Goblin Brunch": 250, "Steamed Red Rice": 275, "Caprese Salad": 385, "Spaghetti al Limone": 515, "Cabbage Cake": 150, "Wheat Cake": 165, "Cauliflower Cake": 170, "Radish Cake": 175, "Beetroot Cake": 175, "Parsnip Cake": 180, "Eggplant Cake": 185, "Honey Cake": 315, "Lemon Cheesecake": 515, "Blue Cheese": 385, "Honey Cheddar": 515, "Banana Blast": 175, "Grape Juice": 285, "Slow Juice": 430, "The Lot": 195, "Ember-Roasted Truffle Potatoes": 160, "Truffle Cake": 515, "Creamy Truffle Risotto": 515 }
+};
+
+export function petFoodDifficulty(food) {
+  return [ "easy", "medium", "hard" ].find(d => Object.prototype.hasOwnProperty.call(PET_REQUEST_FOOD_XP[d], food)) || null;
+}
+
+export function petFoodBaseXp(food) {
+  const d = petFoodDifficulty(food);
+  return d ? PET_REQUEST_FOOD_XP[d][food] : 0;
+}
+
+export function petTierBase(difficulty) {
+  const flat = PET_BASE_XP_ENERGY[difficulty];
+  const foods = (PET_FOOD_LISTS[difficulty] || []).filter(isPetFoodChecked);
+  if (!foods.length) return flat;
+  return foods.reduce((sum, f) => sum + PET_REQUEST_FOOD_XP[difficulty][f], 0) / foods.length;
+}
+
 const PET_EASY_FOODS = [ "Rhubarb Tart", "Mashed Potato", "Pumpkin Soup", "Reindeer Carrot", "Bumpkin Broth", "Quick Juice", "Carrot Juice", "Fruit Salad", "Sunflower Crunch", "Popcorn", "Purple Smoothie", "Club Sandwich", "Roast Veggies", "Cheese" ];
 
 const PET_MEDIUM_FOODS = [ "Fermented Carrots", "Sauerkraut", "Cabbers n Mash", "Orange Juice", "Blueberry Jam", "Fried Tofu", "Apple Juice", "Sour Shake", "Cauliflower Burger", "Bumpkin Detox", "Boiled Eggs", "Goblin's Treat", "Kale Stew", "Bumpkin Salad", "Power Smoothie", "Fancy Fries", "Bumpkin ganoush", "Cornbread", "Tofu Scramble", "Apple Pie", "Orange Cake", "Pumpkin Cake", "Potato Cake", "Pancakes", "Carrot Cake", "Sunflower Cake" ];
 
-const PET_HARD_FOODS = [ "The Lot", "Banana Blast", "Bumpkin Roast", "Blue Cheese", "Caprese Salad", "Cabbage Cake", "Kale Omelette", "Radish Cake", "Eggplant Cake", "Wheat Cake", "Spaghetti al Limone", "Antipasto", "Steamed Red Rice", "Rice Bun", "Goblin Brunch", "Cauliflower Cake", "Beetroot Cake", "Parsnip Cake", "Grape Juice", "Honey Cheddar", "Honey Cake", "Pizza Margherita", "Lemon Cheesecake", "Slow Juice" ];
+const PET_HARD_FOODS = [ "Ember-Roasted Truffle Potatoes", "Truffle Cake", "Creamy Truffle Risotto", "The Lot", "Banana Blast", "Bumpkin Roast", "Blue Cheese", "Caprese Salad", "Cabbage Cake", "Kale Omelette", "Radish Cake", "Eggplant Cake", "Wheat Cake", "Spaghetti al Limone", "Antipasto", "Steamed Red Rice", "Rice Bun", "Goblin Brunch", "Cauliflower Cake", "Beetroot Cake", "Parsnip Cake", "Grape Juice", "Honey Cheddar", "Honey Cake", "Pizza Margherita", "Lemon Cheesecake", "Slow Juice" ];
 
 export const PET_FOOD_LISTS = {
   easy: PET_EASY_FOODS,
@@ -34622,7 +34644,7 @@ export function petFetchConfig(petType) {
 }
 
 export function petEnergyPerFeed(pet, difficulty) {
-  const base = PET_BASE_XP_ENERGY[difficulty];
+  const base = petTierBase(difficulty);
   let boostEnergy = 0;
   if (pet.level >= 5) boostEnergy += 5;
   if (pet.level >= 35) boostEnergy += 5;
@@ -34634,7 +34656,7 @@ export function petEnergyPerFeed(pet, difficulty) {
 }
 
 export function petXpPerFeed(pet, difficulty) {
-  const base = PET_BASE_XP_ENERGY[difficulty];
+  const base = petTierBase(difficulty);
   let mult = 1;
   if (pet.level >= 27) mult += .1;
   if (pet.level >= 40 && pet.isNFT) mult += .15;

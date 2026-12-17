@@ -967,12 +967,12 @@ function foodsBodyHtml() {
   const rows = foods.map(f => {
     const on = calc.isPetFoodChecked(f);
     const cost = calc.coinsToFlower(prices.petFoodCostCoins(f));
-    return `<label class="rc-tool-mat"><span class="rc-tool-mat-item"><input type="checkbox" data-pc-food="${esc(f)}"${on ? " checked" : ""} aria-label="${esc(f)}">${ui.cookFoodIcon(f)}<span class="rc-tool-mat-name">${esc(f)}</span></span><span class="rc-mat-val">${flowerHtml(cost)}</span></label>`;
+    return `<label class="rc-tool-mat"><span class="rc-tool-mat-item"><input type="checkbox" data-pc-food="${esc(f)}"${on ? " checked" : ""} aria-label="${esc(f)}">${ui.cookFoodIcon(f)}<span class="rc-tool-mat-name">${esc(f)} · +${calc.petFoodBaseXp(f)}</span></span><span class="rc-mat-val">${flowerHtml(cost)}</span></label>`;
   }).join("");
-  const base = calc.PET_BASE_XP_ENERGY[state.foodTab];
+  const base = Math.round(calc.petTierBase(state.foodTab) * 100) / 100;
   return `<div class="rc-pop-hint">Pet food is priced from your ingredient settings. The average of the ticked foods is the cost of one feed. Untick foods you never cook.</div>
   <div class="rc-group"><div class="rc-comp-sub">Food Cost Mode</div><div class="rc-tool-cfg"><div class="rc-tool-mat"><span class="rc-tool-mat-item"><span class="rc-tool-mat-name">Ingredients</span></span><span class="es-toolcfg-tog">${modeBtns}</span></div></div></div>
-  <div class="rc-group"><div class="rc-comp-sub">Meal Difficulty</div><div class="rc-tool-cfg"><div class="rc-tool-mat"><span class="rc-tool-mat-item"><span class="rc-tool-mat-name">Meal</span></span><span class="es-toolcfg-tog">${tabs}</span></div><div class="rc-boost-none">Base +${base} XP and +${base}⚡ per feed · ${checked.length} of ${foods.length} foods ticked · Average ${flowerHtml(avg)}${calc.petBoostActiveWithField("petFreeFeed") ? " (Paw Aura makes feeding free)" : ""}</div>${rows}</div></div>`;
+  <div class="rc-group"><div class="rc-comp-sub">Meal Difficulty</div><div class="rc-tool-cfg"><div class="rc-tool-mat"><span class="rc-tool-mat-item"><span class="rc-tool-mat-name">Meal</span></span><span class="es-toolcfg-tog">${tabs}</span></div><div class="rc-boost-none">Average base +${base} XP and +${base}⚡ per feed · ${checked.length} of ${foods.length} foods ticked · Average ${flowerHtml(avg)}${calc.petBoostActiveWithField("petFreeFeed") ? " (Paw Aura makes feeding free)" : ""}</div>${rows}</div></div>`;
 }
 
 function popupTitle() {

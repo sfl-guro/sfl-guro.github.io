@@ -1,4 +1,4 @@
-import { escapeHtml, farmSyncExtractGameState } from "./calculator.js";
+import { escapeHtml, farmSyncExtractGameState, PET_REQUEST_FOOD_XP } from "./calculator.js";
 
 import { getBoostIcon, getIcon, cookFoodIcon } from "./ui.js";
 
@@ -81,7 +81,7 @@ const REQUEST_DIFFICULTY = (() => {
   const lists = {
     easy: [ "Mashed Potato", "Rhubarb Tart", "Pumpkin Soup", "Reindeer Carrot", "Bumpkin Broth", "Popcorn", "Sunflower Crunch", "Roast Veggies", "Club Sandwich", "Fruit Salad", "Cheese", "Quick Juice", "Carrot Juice", "Purple Smoothie" ],
     medium: [ "Boiled Eggs", "Cabbers n Mash", "Fried Tofu", "Kale Stew", "Cauliflower Burger", "Bumpkin Salad", "Goblin's Treat", "Pancakes", "Bumpkin ganoush", "Tofu Scramble", "Sunflower Cake", "Cornbread", "Pumpkin Cake", "Potato Cake", "Apple Pie", "Orange Cake", "Carrot Cake", "Fermented Carrots", "Blueberry Jam", "Sauerkraut", "Fancy Fries", "Orange Juice", "Apple Juice", "Power Smoothie", "Bumpkin Detox", "Sour Shake" ],
-    hard: [ "Kale Omelette", "Rice Bun", "Antipasto", "Pizza Margherita", "Bumpkin Roast", "Goblin Brunch", "Steamed Red Rice", "Caprese Salad", "Spaghetti al Limone", "Cabbage Cake", "Wheat Cake", "Cauliflower Cake", "Radish Cake", "Beetroot Cake", "Parsnip Cake", "Eggplant Cake", "Honey Cake", "Lemon Cheesecake", "Blue Cheese", "Honey Cheddar", "Banana Blast", "Grape Juice", "Slow Juice", "The Lot" ]
+    hard: [ "Kale Omelette", "Rice Bun", "Antipasto", "Pizza Margherita", "Bumpkin Roast", "Goblin Brunch", "Steamed Red Rice", "Caprese Salad", "Spaghetti al Limone", "Cabbage Cake", "Wheat Cake", "Cauliflower Cake", "Radish Cake", "Beetroot Cake", "Parsnip Cake", "Eggplant Cake", "Honey Cake", "Lemon Cheesecake", "Blue Cheese", "Honey Cheddar", "Banana Blast", "Grape Juice", "Slow Juice", "The Lot", "Ember-Roasted Truffle Potatoes", "Truffle Cake", "Creamy Truffle Risotto" ]
   };
   const map = {};
   Object.keys(lists).forEach(d => lists[d].forEach(f => {
@@ -90,7 +90,6 @@ const REQUEST_DIFFICULTY = (() => {
   return map;
 })();
 
-const REQUEST_XP = { easy: 20, medium: 100, hard: 300 };
 
 function num(v) {
   const n = Number(v);
@@ -295,7 +294,7 @@ function petBoostContext(g, nowMs) {
 
 function petFoodGain(f, lvl, isNft, traits, ctx) {
   const diff = REQUEST_DIFFICULTY[f];
-  const base = diff ? REQUEST_XP[diff] : 0;
+  const base = diff ? PET_REQUEST_FOOD_XP[diff][f] : 0;
   let mult = 1;
   if (lvl >= 27) mult += 0.1;
   if (isNft && lvl >= 40) mult += 0.15;
