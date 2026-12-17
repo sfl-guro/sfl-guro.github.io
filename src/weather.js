@@ -110,27 +110,27 @@ export const WEATHER_ITEM_RECIPES = {
   },
   "Thaw Stone": {
     ingredients: {
-      "Pig Bristles": 25,
+      "Pig Bristles": 15,
       Stone: 5,
       "Merino Wool": 10
     }
   },
   "Merino Wool Insulation": {
     ingredients: {
-      "Pig Bristles": 25,
+      "Pig Bristles": 15,
       "Merino Wool": 10
     }
   },
   "Shade Cloth": {
     ingredients: {
-      "Pig Bristles": 25,
+      "Pig Bristles": 8,
       "Merino Wool": 10
     }
   },
   "Wildflower Lure": {
     ingredients: {
-      Honey: 5,
-      "Green Beetle": 5
+      Honey: 2,
+      "Green Beetle": 2
     },
     choice: "ANY_FLOWER"
   }

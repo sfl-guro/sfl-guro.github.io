@@ -170,6 +170,7 @@ __export(calculator_exports, {
   PET_NAMES_BY_TYPE: () => PET_NAMES_BY_TYPE,
   PET_NFT_TYPES: () => PET_NFT_TYPES,
   PET_NOT_TRADABLE: () => PET_NOT_TRADABLE,
+  PET_REQUEST_FOOD_XP: () => PET_REQUEST_FOOD_XP,
   PET_RESOURCE_DEFAULT_MARKET: () => PET_RESOURCE_DEFAULT_MARKET,
   PET_RESOURCE_ENERGY: () => PET_RESOURCE_ENERGY,
   PET_RESOURCE_ICON: () => PET_RESOURCE_ICON,
@@ -793,12 +794,15 @@ __export(calculator_exports, {
   petFeedCounts: () => petFeedCounts,
   petFetchConfig: () => petFetchConfig,
   petFetchYieldPerFetch: () => petFetchYieldPerFetch,
+  petFoodBaseXp: () => petFoodBaseXp,
   petFoodChecks: () => petFoodChecks,
+  petFoodDifficulty: () => petFoodDifficulty,
   petLevelFromXp: () => petLevelFromXp,
   petOpenId: () => petOpenId,
   petPerkActive: () => petPerkActive,
   petPerkApplies: () => petPerkApplies,
   petResetAddFlow: () => petResetAddFlow,
+  petTierBase: () => petTierBase,
   petTraitPickerKind: () => petTraitPickerKind,
   petUnlockedFetches: () => petUnlockedFetches,
   petXpForLevel: () => petXpForLevel,
@@ -2241,27 +2245,27 @@ var WEATHER_ITEM_RECIPES = {
   },
   "Thaw Stone": {
     ingredients: {
-      "Pig Bristles": 25,
+      "Pig Bristles": 15,
       Stone: 5,
       "Merino Wool": 10
     }
   },
   "Merino Wool Insulation": {
     ingredients: {
-      "Pig Bristles": 25,
+      "Pig Bristles": 15,
       "Merino Wool": 10
     }
   },
   "Shade Cloth": {
     ingredients: {
-      "Pig Bristles": 25,
+      "Pig Bristles": 8,
       "Merino Wool": 10
     }
   },
   "Wildflower Lure": {
     ingredients: {
-      Honey: 5,
-      "Green Beetle": 5
+      Honey: 2,
+      "Green Beetle": 2
     },
     choice: "ANY_FLOWER"
   }
@@ -23638,16 +23642,16 @@ function renderPetFoodTabs() {
   tabWrap.querySelectorAll("button").forEach((btn) => {
     btn.onclick = () => setPetsFoodTab(btn.dataset.tab);
   });
-  const base = PET_BASE_XP_ENERGY[petsFoodTab];
+  const base = Math.round(petTierBase(petsFoodTab) * 100) / 100;
   const foods = PET_FOOD_LISTS[petsFoodTab];
   listWrap.innerHTML = `
-    <div class="pet-food-header pet-info-badge">+${base} XP &nbsp; +${base}\u26A1 &nbsp; per feed base</div>
+    <div class="pet-food-header pet-info-badge">+${base} XP &nbsp; +${base}\u26A1 &nbsp; average base of ticked foods</div>
     <div class="pet-food-grid">${foods.map((f) => {
     const checked = isPetFoodChecked(f);
     const cost = petFoodCostCoins(f);
     return `<label class="pet-food-item">
         <input type="checkbox" class="pet-food-check" data-food="${escapeHtml(f)}" ${checked ? "checked" : ""}>
-        <span class="pet-food-name">${cookFoodIcon(f)} ${escapeHtml(f)}</span>
+        <span class="pet-food-name">${cookFoodIcon(f)} ${escapeHtml(f)}<span class="pet-food-xp">+${petFoodBaseXp(f)}</span></span>
         <span class="pet-food-cost">${fmt(cost)} ${COIN_ICON}</span>
       </label>`;
   }).join("")}</div>`;
@@ -30882,7 +30886,7 @@ var REQUEST_DIFFICULTY = (() => {
   const lists = {
     easy: ["Mashed Potato", "Rhubarb Tart", "Pumpkin Soup", "Reindeer Carrot", "Bumpkin Broth", "Popcorn", "Sunflower Crunch", "Roast Veggies", "Club Sandwich", "Fruit Salad", "Cheese", "Quick Juice", "Carrot Juice", "Purple Smoothie"],
     medium: ["Boiled Eggs", "Cabbers n Mash", "Fried Tofu", "Kale Stew", "Cauliflower Burger", "Bumpkin Salad", "Goblin's Treat", "Pancakes", "Bumpkin ganoush", "Tofu Scramble", "Sunflower Cake", "Cornbread", "Pumpkin Cake", "Potato Cake", "Apple Pie", "Orange Cake", "Carrot Cake", "Fermented Carrots", "Blueberry Jam", "Sauerkraut", "Fancy Fries", "Orange Juice", "Apple Juice", "Power Smoothie", "Bumpkin Detox", "Sour Shake"],
-    hard: ["Kale Omelette", "Rice Bun", "Antipasto", "Pizza Margherita", "Bumpkin Roast", "Goblin Brunch", "Steamed Red Rice", "Caprese Salad", "Spaghetti al Limone", "Cabbage Cake", "Wheat Cake", "Cauliflower Cake", "Radish Cake", "Beetroot Cake", "Parsnip Cake", "Eggplant Cake", "Honey Cake", "Lemon Cheesecake", "Blue Cheese", "Honey Cheddar", "Banana Blast", "Grape Juice", "Slow Juice", "The Lot"]
+    hard: ["Kale Omelette", "Rice Bun", "Antipasto", "Pizza Margherita", "Bumpkin Roast", "Goblin Brunch", "Steamed Red Rice", "Caprese Salad", "Spaghetti al Limone", "Cabbage Cake", "Wheat Cake", "Cauliflower Cake", "Radish Cake", "Beetroot Cake", "Parsnip Cake", "Eggplant Cake", "Honey Cake", "Lemon Cheesecake", "Blue Cheese", "Honey Cheddar", "Banana Blast", "Grape Juice", "Slow Juice", "The Lot", "Ember-Roasted Truffle Potatoes", "Truffle Cake", "Creamy Truffle Risotto"]
   };
   const map = {};
   Object.keys(lists).forEach((d) => lists[d].forEach((f) => {
@@ -30890,7 +30894,6 @@ var REQUEST_DIFFICULTY = (() => {
   }));
   return map;
 })();
-var REQUEST_XP = { easy: 20, medium: 100, hard: 300 };
 function num(v) {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
@@ -31074,7 +31077,7 @@ function petBoostContext(g, nowMs) {
 }
 function petFoodGain(f, lvl, isNft, traits, ctx) {
   const diff = REQUEST_DIFFICULTY[f];
-  const base = diff ? REQUEST_XP[diff] : 0;
+  const base = diff ? PET_REQUEST_FOOD_XP[diff][f] : 0;
   let mult = 1;
   if (lvl >= 27) mult += 0.1;
   if (isNft && lvl >= 40) mult += 0.15;
@@ -35214,10 +35217,11 @@ function farmPanelApplyWeatherBonuses(wx, amount, boosts) {
 }
 function farmPanelApplyHeavyRains(wx, amount, boosts) {
   if (wx.rains.amount) {
-    amount = Math.round((amount + wx.rains.amount) * 1e4) / 1e4;
+    const change = Math.max(wx.rains.amount, -Math.max(amount, 0));
+    amount = Math.round((amount + change) * 1e4) / 1e4;
     boosts.push({
       name: "Heavy Rains",
-      valueText: `${wx.rains.amount > 0 ? "+" : ""}${fmt(wx.rains.amount)} yield`
+      valueText: `${change > 0 ? "+" : ""}${fmt(change)} yield`
     });
   }
   return amount;
@@ -75064,9 +75068,27 @@ var PET_BASE_XP_ENERGY = {
   medium: 100,
   hard: 300
 };
+var PET_REQUEST_FOOD_XP = {
+  easy: { "Mashed Potato": 10, "Rhubarb Tart": 10, "Pumpkin Soup": 10, "Reindeer Carrot": 15, "Bumpkin Broth": 20, Popcorn: 30, "Sunflower Crunch": 15, "Roast Veggies": 25, "Club Sandwich": 25, "Fruit Salad": 30, Cheese: 10, "Quick Juice": 20, "Carrot Juice": 30, "Purple Smoothie": 30 },
+  medium: { "Boiled Eggs": 50, "Cabbers n Mash": 65, "Fried Tofu": 85, "Kale Stew": 85, "Cauliflower Burger": 65, "Bumpkin Salad": 70, "Goblin's Treat": 95, Pancakes: 135, "Bumpkin ganoush": 135, "Tofu Scramble": 130, "Sunflower Cake": 95, Cornbread: 105, "Pumpkin Cake": 105, "Potato Cake": 105, "Apple Pie": 110, "Orange Cake": 115, "Carrot Cake": 115, "Fermented Carrots": 65, "Blueberry Jam": 95, Sauerkraut: 95, "Fancy Fries": 130, "Orange Juice": 80, "Apple Juice": 95, "Power Smoothie": 115, "Bumpkin Detox": 130, "Sour Shake": 130 },
+  hard: { "Kale Omelette": 175, "Rice Bun": 255, Antipasto: 275, "Pizza Margherita": 515, "Bumpkin Roast": 250, "Goblin Brunch": 250, "Steamed Red Rice": 275, "Caprese Salad": 385, "Spaghetti al Limone": 515, "Cabbage Cake": 150, "Wheat Cake": 165, "Cauliflower Cake": 170, "Radish Cake": 175, "Beetroot Cake": 175, "Parsnip Cake": 180, "Eggplant Cake": 185, "Honey Cake": 315, "Lemon Cheesecake": 515, "Blue Cheese": 385, "Honey Cheddar": 515, "Banana Blast": 175, "Grape Juice": 285, "Slow Juice": 430, "The Lot": 195, "Ember-Roasted Truffle Potatoes": 160, "Truffle Cake": 515, "Creamy Truffle Risotto": 515 }
+};
+function petFoodDifficulty(food) {
+  return ["easy", "medium", "hard"].find((d) => Object.prototype.hasOwnProperty.call(PET_REQUEST_FOOD_XP[d], food)) || null;
+}
+function petFoodBaseXp(food) {
+  const d = petFoodDifficulty(food);
+  return d ? PET_REQUEST_FOOD_XP[d][food] : 0;
+}
+function petTierBase(difficulty) {
+  const flat = PET_BASE_XP_ENERGY[difficulty];
+  const foods = (PET_FOOD_LISTS[difficulty] || []).filter(isPetFoodChecked);
+  if (!foods.length) return flat;
+  return foods.reduce((sum, f) => sum + PET_REQUEST_FOOD_XP[difficulty][f], 0) / foods.length;
+}
 var PET_EASY_FOODS = ["Rhubarb Tart", "Mashed Potato", "Pumpkin Soup", "Reindeer Carrot", "Bumpkin Broth", "Quick Juice", "Carrot Juice", "Fruit Salad", "Sunflower Crunch", "Popcorn", "Purple Smoothie", "Club Sandwich", "Roast Veggies", "Cheese"];
 var PET_MEDIUM_FOODS = ["Fermented Carrots", "Sauerkraut", "Cabbers n Mash", "Orange Juice", "Blueberry Jam", "Fried Tofu", "Apple Juice", "Sour Shake", "Cauliflower Burger", "Bumpkin Detox", "Boiled Eggs", "Goblin's Treat", "Kale Stew", "Bumpkin Salad", "Power Smoothie", "Fancy Fries", "Bumpkin ganoush", "Cornbread", "Tofu Scramble", "Apple Pie", "Orange Cake", "Pumpkin Cake", "Potato Cake", "Pancakes", "Carrot Cake", "Sunflower Cake"];
-var PET_HARD_FOODS = ["The Lot", "Banana Blast", "Bumpkin Roast", "Blue Cheese", "Caprese Salad", "Cabbage Cake", "Kale Omelette", "Radish Cake", "Eggplant Cake", "Wheat Cake", "Spaghetti al Limone", "Antipasto", "Steamed Red Rice", "Rice Bun", "Goblin Brunch", "Cauliflower Cake", "Beetroot Cake", "Parsnip Cake", "Grape Juice", "Honey Cheddar", "Honey Cake", "Pizza Margherita", "Lemon Cheesecake", "Slow Juice"];
+var PET_HARD_FOODS = ["Ember-Roasted Truffle Potatoes", "Truffle Cake", "Creamy Truffle Risotto", "The Lot", "Banana Blast", "Bumpkin Roast", "Blue Cheese", "Caprese Salad", "Cabbage Cake", "Kale Omelette", "Radish Cake", "Eggplant Cake", "Wheat Cake", "Spaghetti al Limone", "Antipasto", "Steamed Red Rice", "Rice Bun", "Goblin Brunch", "Cauliflower Cake", "Beetroot Cake", "Parsnip Cake", "Grape Juice", "Honey Cheddar", "Honey Cake", "Pizza Margherita", "Lemon Cheesecake", "Slow Juice"];
 var PET_FOOD_LISTS = {
   easy: PET_EASY_FOODS,
   medium: PET_MEDIUM_FOODS,
@@ -75461,7 +75483,7 @@ function petFetchConfig(petType) {
   return list;
 }
 function petEnergyPerFeed(pet, difficulty) {
-  const base = PET_BASE_XP_ENERGY[difficulty];
+  const base = petTierBase(difficulty);
   let boostEnergy = 0;
   if (pet.level >= 5) boostEnergy += 5;
   if (pet.level >= 35) boostEnergy += 5;
@@ -75472,7 +75494,7 @@ function petEnergyPerFeed(pet, difficulty) {
   return Math.round(energy * 100) / 100;
 }
 function petXpPerFeed(pet, difficulty) {
-  const base = PET_BASE_XP_ENERGY[difficulty];
+  const base = petTierBase(difficulty);
   let mult = 1;
   if (pet.level >= 27) mult += 0.1;
   if (pet.level >= 40 && pet.isNFT) mult += 0.15;
@@ -84927,7 +84949,8 @@ export {
   PET_BIB_TRAITS,
   petAuraInfoText,
   petBibInfoText,
-  PET_BASE_XP_ENERGY,
+  petFoodBaseXp,
+  petTierBase,
   PET_FOOD_LISTS,
   PET_LEVEL_PERKS,
   petPerkApplies,

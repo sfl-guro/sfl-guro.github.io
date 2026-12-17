@@ -16762,3 +16762,5 @@ body.sfl-theme .guro-pet-block.guro-frame{ background:var(--sfl-outer) !importan
 
 .guro-pet-foods img:not(.guro-confirm-icon){ width:24px !important; height:24px !important; }
 .guro-pet-foods .guro-confirm-icon{ width:10px; height:9px; }
+
+.pet-food-xp{ opacity:.75; font-size:calc(11px * var(--fs-desk,1)); white-space:nowrap; }

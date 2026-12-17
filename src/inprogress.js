@@ -1838,10 +1838,11 @@ function farmPanelApplyWeatherBonuses(wx, amount, boosts) {
 
 function farmPanelApplyHeavyRains(wx, amount, boosts) {
   if (wx.rains.amount) {
-    amount = Math.round((amount + wx.rains.amount) * 1e4) / 1e4;
+    const change = Math.max(wx.rains.amount, -Math.max(amount, 0));
+    amount = Math.round((amount + change) * 1e4) / 1e4;
     boosts.push({
       name: "Heavy Rains",
-      valueText: `${wx.rains.amount > 0 ? "+" : ""}${fmt(wx.rains.amount)} yield`
+      valueText: `${change > 0 ? "+" : ""}${fmt(change)} yield`
     });
   }
   return amount;

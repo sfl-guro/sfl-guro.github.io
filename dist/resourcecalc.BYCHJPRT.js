@@ -34,7 +34,6 @@ import {
   OBSIDIAN_WEEKLY_PURCHASE_CAP,
   OBSIDIAN_WEEKLY_SELL_CAP,
   PET_AURA_TRAITS,
-  PET_BASE_XP_ENERGY,
   PET_BIB_TRAITS,
   PET_CATEGORIES,
   PET_CATEGORY_ICON,
@@ -189,12 +188,14 @@ import {
   petFeedCounts,
   petFetchConfig,
   petFetchYieldPerFetch,
+  petFoodBaseXp,
   petFoodChecks,
   petFoodCostCoins,
   petLevelFromXp,
   petPerkApplies,
   petResourceCostOverride,
   petResourceCostPerUnit,
+  petTierBase,
   petXpForLevel,
   petXpPerFeed,
   petsData,
@@ -256,7 +257,7 @@ import {
   unmountBeetlesCalculator,
   updateCalcSummary,
   updateSkillSaveBarState
-} from "./chunk.YNHKYEQN.js";
+} from "./chunk.J3USPGI7.js";
 import "./chunk.XKJMJZUJ.js";
 import "./chunk.LPEVZJ4B.js";
 import "./chunk.D3PHX6VZ.js";
@@ -7716,12 +7717,12 @@ function foodsBodyHtml() {
   const rows = foods.map((f) => {
     const on = isPetFoodChecked(f);
     const cost = coinsToFlower(petFoodCostCoins(f));
-    return `<label class="rc-tool-mat"><span class="rc-tool-mat-item"><input type="checkbox" data-pc-food="${esc9(f)}"${on ? " checked" : ""} aria-label="${esc9(f)}">${cookFoodIcon(f)}<span class="rc-tool-mat-name">${esc9(f)}</span></span><span class="rc-mat-val">${flowerHtml8(cost)}</span></label>`;
+    return `<label class="rc-tool-mat"><span class="rc-tool-mat-item"><input type="checkbox" data-pc-food="${esc9(f)}"${on ? " checked" : ""} aria-label="${esc9(f)}">${cookFoodIcon(f)}<span class="rc-tool-mat-name">${esc9(f)} \xB7 +${petFoodBaseXp(f)}</span></span><span class="rc-mat-val">${flowerHtml8(cost)}</span></label>`;
   }).join("");
-  const base = PET_BASE_XP_ENERGY[state8.foodTab];
+  const base = Math.round(petTierBase(state8.foodTab) * 100) / 100;
   return `<div class="rc-pop-hint">Pet food is priced from your ingredient settings. The average of the ticked foods is the cost of one feed. Untick foods you never cook.</div>
   <div class="rc-group"><div class="rc-comp-sub">Food Cost Mode</div><div class="rc-tool-cfg"><div class="rc-tool-mat"><span class="rc-tool-mat-item"><span class="rc-tool-mat-name">Ingredients</span></span><span class="es-toolcfg-tog">${modeBtns}</span></div></div></div>
-  <div class="rc-group"><div class="rc-comp-sub">Meal Difficulty</div><div class="rc-tool-cfg"><div class="rc-tool-mat"><span class="rc-tool-mat-item"><span class="rc-tool-mat-name">Meal</span></span><span class="es-toolcfg-tog">${tabs}</span></div><div class="rc-boost-none">Base +${base} XP and +${base}\u26A1 per feed \xB7 ${checked.length} of ${foods.length} foods ticked \xB7 Average ${flowerHtml8(avg)}${petBoostActiveWithField("petFreeFeed") ? " (Paw Aura makes feeding free)" : ""}</div>${rows}</div></div>`;
+  <div class="rc-group"><div class="rc-comp-sub">Meal Difficulty</div><div class="rc-tool-cfg"><div class="rc-tool-mat"><span class="rc-tool-mat-item"><span class="rc-tool-mat-name">Meal</span></span><span class="es-toolcfg-tog">${tabs}</span></div><div class="rc-boost-none">Average base +${base} XP and +${base}\u26A1 per feed \xB7 ${checked.length} of ${foods.length} foods ticked \xB7 Average ${flowerHtml8(avg)}${petBoostActiveWithField("petFreeFeed") ? " (Paw Aura makes feeding free)" : ""}</div>${rows}</div></div>`;
 }
 function popupTitle8() {
   if (popup8 === "boost") return "Pet Boosts";
