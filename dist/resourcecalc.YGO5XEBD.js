@@ -257,7 +257,7 @@ import {
   unmountBeetlesCalculator,
   updateCalcSummary,
   updateSkillSaveBarState
-} from "./chunk.J3USPGI7.js";
+} from "./chunk.4KFSPM6N.js";
 import "./chunk.XKJMJZUJ.js";
 import "./chunk.LPEVZJ4B.js";
 import "./chunk.D3PHX6VZ.js";
@@ -390,6 +390,157 @@ function subjectHtml(title, icon, list, ctx, noteSkip) {
   if (!sections) return "";
   return `<div class="rc-boost-subject"><div class="rc-boost-subject-title guro-frame">${icon ? `<span class="rc-boost-subject-icon">${icon}</span>` : ""}<span>${esc(title)}</span></div>${sections}</div>`;
 }
+var GOLDEN_EFFECTS = [{
+  id: "sparrow_shrine",
+  cat: "crops",
+  rows: (b) => [{
+    val: `\xD7${n2(1 / b.timeMult)}`,
+    icons: ["Sunflower"],
+    text: "crop speed"
+  }]
+}, {
+  id: "toucan_shrine",
+  cat: "fruits",
+  rows: (b) => [{
+    val: `\xD7${n2(1 / b.timeMult)}`,
+    icons: ["Apple"],
+    text: "fruit speed"
+  }]
+}, {
+  id: "tortoise_shrine",
+  cat: "greenhouse",
+  rows: (b) => [{
+    val: `\xD7${n2(1 / b.timeMult)}`,
+    icons: ["Rice"],
+    text: "greenhouse speed"
+  }]
+}, {
+  id: "tortoise_shrine_machine",
+  cat: "cropmachine",
+  rows: (b) => [{
+    val: `-${n2((1 - b.timeMult) * 100)}%`,
+    icons: ["Crop Machine"],
+    text: "batch time"
+  }]
+}, {
+  id: "stag_shrine",
+  cat: "resources",
+  rows: (b) => [{
+    val: `+${n2(b.yieldAdd)}`,
+    icons: ["Oil"],
+    text: "per drill"
+  }, {
+    val: `\xD7${n2(1 / b.timeMult)}`,
+    icons: ["Oil"],
+    text: "recovery speed"
+  }]
+}, {
+  id: "badger_shrine",
+  cat: "resources",
+  rows: (b) => [{
+    val: `\xD7${n2(1 / b.timeMult)}`,
+    icons: b.resources,
+    text: "recovery speed"
+  }]
+}, {
+  id: "mole_shrine",
+  cat: "resources",
+  rows: (b) => [{
+    val: `\xD7${n2(1 / b.timeMult)}`,
+    icons: b.resources,
+    text: "recovery speed"
+  }]
+}, {
+  id: "bear_shrine",
+  cat: "honey",
+  rows: (b) => [{
+    val: `+${n2(b.speedAdd)}`,
+    icons: ["Honey"],
+    text: "hive speed"
+  }, {
+    val: `+${n2(b.swarmChanceAdd * 100)}%`,
+    icons: ["Honey"],
+    text: "swarm chance"
+  }]
+}, {
+  id: "moth_shrine",
+  cat: "honey",
+  rows: (b) => [{
+    val: `\xD7${n2(1 / b.flowerTimeMult)}`,
+    icons: ["Red Pansy"],
+    text: "flower speed"
+  }, {
+    val: `+${n2(b.flowerExtraChance * 100)}%`,
+    icons: ["Red Pansy"],
+    text: "chance of +1 flower"
+  }]
+}, {
+  id: "bantam_shrine",
+  cat: "animals",
+  rows: (b) => [{
+    val: `\xD7${n2(1 / b.timeMult)}`,
+    icons: ["Egg"],
+    text: "chicken sleep speed"
+  }, {
+    val: `-${n2((1 - b.feedMult) * 100)}%`,
+    icons: ["Egg"],
+    text: "feed to feed chickens"
+  }]
+}, {
+  id: "collie_shrine",
+  cat: "animals",
+  rows: (b) => [{
+    val: `\xD7${n2(1 / b.timeMult)}`,
+    icons: ["Milk", "Wool"],
+    text: "cow and sheep sleep speed"
+  }, {
+    val: `-${n2((1 - b.feedMult) * 100)}%`,
+    icons: ["Milk", "Wool"],
+    text: "feed to feed barn animals"
+  }]
+}, {
+  id: "boar_shrine",
+  cat: "cooking",
+  rows: (b) => [{
+    val: `-${n2((1 - b.timeMult) * 100)}%`,
+    icons: ["Fire Pit"],
+    text: "cooking time"
+  }]
+}, {
+  id: "hound_shrine_pet",
+  cat: "pets",
+  rows: (b) => [{
+    val: `+${n2(b.petXpAdd)}`,
+    icons: ["Hound Shrine"],
+    text: "XP per food request"
+  }]
+}];
+function goldenEffectRowsHtml(categories) {
+  let out = "";
+  GOLDEN_EFFECTS.forEach((e) => {
+    if (!categories.has(e.cat)) return;
+    const b = BOOSTS.find((x) => x.id === e.id);
+    if (!b) return;
+    e.rows(b).forEach((r) => {
+      out += `<div class="rc-golden-eff"><span class="rc-yield-val">${esc(r.val)}</span>${r.icons.map((n) => iconSpan(getIcon(n))).join("")}<span class="rc-golden-eff-txt">${esc(r.text)}</span></div>`;
+    });
+  });
+  return out;
+}
+function goldenShrineRowHtml(categories) {
+  const cats = categories instanceof Set ? categories : new Set(categories);
+  const effects = goldenEffectRowsHtml(cats);
+  if (!effects) return "";
+  const active = isBoostDraftActive("golden_shrine");
+  const mark = `<input type="checkbox" class="rc-boost-check" tabindex="-1" aria-hidden="true"${active ? " checked" : ""}>`;
+  return `<div class="lib-item-row rc-boost-pick${active ? " boost-active" : ""}" data-boost-id="golden_shrine"><span class="lib-item-icon">${mark}</span><div class="lib-item-main"><div class="lib-item-name">${getBoostIcon("Golden Shrine")}Golden Shrine</div><div class="lib-item-meta">Counts as every covered shrine while placed \xB7 never expires. Covered shrines do not stack with it.</div><div class="rc-golden-effects">${effects}</div></div></div>`;
+}
+function goldenBlockHtml(boosts, forced) {
+  const cats = new Set(forced || (boosts || []).map((b) => b.category || "crops"));
+  const row = goldenShrineRowHtml(cats);
+  if (!row) return "";
+  return `<div class="rc-boost-subject"><div class="rc-boost-subject-title guro-frame"><span>Golden Shrine</span></div><div class="rc-boost-section">${row}</div></div>`;
+}
 function boostsBySubjectHtml(opts) {
   const noteSkip = opts.noteSkip || /AOE|free seeds|expected/i;
   const subjects = opts.subjects;
@@ -397,7 +548,7 @@ function boostsBySubjectHtml(opts) {
     subject: s,
     list: opts.boosts.filter((b) => !isWeatherEventBoost(b) && opts.appliesTo(b, s))
   }));
-  let html = "";
+  let html = opts.golden === false ? "" : goldenBlockHtml(opts.boosts, opts.goldenCats);
   let shared = [];
   if (subjects.length > 1) {
     shared = opts.boosts.filter((b) => perSubject.every((p) => p.list.includes(b)));
@@ -851,6 +1002,7 @@ function boostBodyHtml() {
     return false;
   };
   const html = boostsBySubjectHtml({
+    goldenCats: ["crops"],
     subjects,
     boosts,
     appliesTo,
@@ -1750,6 +1902,7 @@ function boostBodyHtml2() {
     return false;
   };
   const html = boostsBySubjectHtml({
+    goldenCats: ["fruits"],
     subjects,
     boosts,
     appliesTo,
@@ -2617,6 +2770,7 @@ function boostBodyHtml3() {
     return false;
   };
   const html = boostsBySubjectHtml({
+    goldenCats: ["greenhouse"],
     subjects,
     boosts,
     appliesTo,
@@ -4424,6 +4578,7 @@ function computationBodyHtml5() {
 function boostBodyHtml5() {
   const boosts = BOOSTS.filter((b) => b.source !== "skill" && !b.hiddenFromOwnPanel && (b.category === "salt" && b.scope === "saltGlobal" || b.category === "tools" && b.scope === "tool" && b.target === "Salt Rake"));
   const html = boostsBySubjectHtml({
+    golden: false,
     subjects: [{
       name: "Salt",
       icon: getIcon("Salt")
@@ -6371,6 +6526,7 @@ function boostBodyHtml7() {
   const boosts = BOOSTS.filter((b) => b.source !== "skill" && !b.hiddenFromOwnPanel && b.category === "animals");
   const appliesTo = (b, s) => b.scope === "animalGlobal" || b.scope === "animalType" && b.target === s.type;
   const html = boostsBySubjectHtml({
+    goldenCats: ["animals"],
     subjects,
     boosts,
     appliesTo,
@@ -7700,6 +7856,7 @@ function computationBodyHtml8() {
 function boostBodyHtml8() {
   const list = BOOSTS.filter((b) => b.category === "pets" && b.source !== "skill" && !b.petResetPct);
   const rows = list.map((b) => {
+    if (b.id === "golden_shrine") return goldenShrineRowHtml(["pets"]);
     const locked = isSeasonLocked(b);
     const active = isBoostDraftActive(b.id);
     const mark = locked ? "\u{1F512}" : `<input type="checkbox" class="rc-boost-check" tabindex="-1" aria-hidden="true"${active ? " checked" : ""}>`;
@@ -8514,6 +8671,7 @@ function boostBodyHtml9() {
     return false;
   };
   const cropHtml = boostsBySubjectHtml({
+    golden: false,
     subjects: crops.map((n) => ({
       name: n,
       icon: getIcon(n)
@@ -9143,6 +9301,7 @@ function boostBodyHtml10() {
     return false;
   };
   const html = boostsBySubjectHtml({
+    golden: false,
     subjects,
     boosts,
     appliesTo,

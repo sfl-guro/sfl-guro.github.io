@@ -477,6 +477,7 @@ function boostBodyHtml() {
     return false;
   };
   const cropHtml = boostsBySubjectHtml({
+    golden: false,
     subjects: crops.map(n => ({
       name: n,
       icon: ui.getIcon(n)

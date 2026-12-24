@@ -1,5 +1,7 @@
 import { escapeHtml, farmSyncExtractGameState, PET_REQUEST_FOOD_XP } from "./calculator.js";
 
+import { goldenShrineActiveAt } from "./weather.js";
+
 import { getBoostIcon, getIcon, cookFoodIcon } from "./ui.js";
 
 import { foldClock, foldStamp } from "./fold_clock.js";
@@ -281,7 +283,7 @@ function petWearables(g) {
 
 function petBoostContext(g, nowMs) {
   const worn = petWearables(g);
-  const hound = petCollectiblesAll(g, "Hound Shrine").some(x => num(x.createdAt) + HOUND_MS + num(x.extendedMs) > nowMs);
+  const hound = petCollectiblesAll(g, "Hound Shrine").some(x => num(x.createdAt) + HOUND_MS + num(x.extendedMs) > nowMs) || goldenShrineActiveAt(g, "Hound Shrine", nowMs);
   const bowls = petCollectiblesAll(g, "Pet Bowls").some(x => num(x.readyAt) <= nowMs && !!x.coordinates && !x.used);
   return {
     hound: hound,

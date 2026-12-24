@@ -1,4 +1,4 @@
-import { floodWindows as weatherFloodWindows, sunShowerWindows as weatherSunShowerWindows, withoutWindows } from "./weather.js";
+import { floodWindows as weatherFloodWindows, sunShowerWindows as weatherSunShowerWindows, withoutWindows, goldenShrineCovers, goldenShrinePeriods } from "./weather.js";
 
 const HOUR_MS = 60 * 60 * 1e3;
 
@@ -200,7 +200,12 @@ export function boostWindowsFor(g, name, speed, extend) {
     to: w.to,
     speed: speed
   }));
-  return mergeWindows(live.concat(hist).filter(w => w.to > w.from));
+  const golden = goldenShrineCovers(name) ? goldenShrinePeriods(g).map(w => ({
+    from: w.from,
+    to: w.to,
+    speed: speed
+  })) : [];
+  return mergeWindows(live.concat(hist, golden).filter(w => w.to > w.from));
 }
 
 function boostHistoryOf(g, name) {

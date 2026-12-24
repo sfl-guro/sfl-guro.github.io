@@ -16764,3 +16764,10 @@ body.sfl-theme .guro-pet-block.guro-frame{ background:var(--sfl-outer) !importan
 .guro-pet-foods .guro-confirm-icon{ width:10px; height:9px; }
 
 .pet-food-xp{ opacity:.75; font-size:calc(11px * var(--fs-desk,1)); white-space:nowrap; }
+
+.rc-golden-effects{ display:flex; flex-direction:column; gap:3px; margin-top:6px; }
+.rc-golden-eff{ display:flex; align-items:center; flex-wrap:wrap; gap:4px; font-size:calc(12px * var(--fs-desk,1)); }
+.rc-golden-eff .rc-yield-val{ font-weight:700; color:var(--ink); min-width:3.4em; }
+.rc-golden-eff .rc-share-icon img{ width:1.3em !important; height:1.3em !important; }
+.rc-golden-eff .rc-share-icon > span{ font-size:1.1em !important; }
+.rc-golden-eff-txt{ opacity:.85; }

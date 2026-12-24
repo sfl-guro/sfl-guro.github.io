@@ -555,6 +555,7 @@ function boostBodyHtml() {
     return false;
   };
   const html = boostsBySubjectHtml({
+    goldenCats: ["fruits"],
     subjects: subjects,
     boosts: boosts,
     appliesTo: appliesTo,

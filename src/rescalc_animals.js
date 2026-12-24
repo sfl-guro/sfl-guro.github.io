@@ -925,6 +925,7 @@ function boostBodyHtml() {
   const boosts = calc.BOOSTS.filter(b => b.source !== "skill" && !b.hiddenFromOwnPanel && b.category === "animals");
   const appliesTo = (b, s) => b.scope === "animalGlobal" || b.scope === "animalType" && b.target === s.type;
   const html = boostsBySubjectHtml({
+    goldenCats: ["animals"],
     subjects: subjects,
     boosts: boosts,
     appliesTo: appliesTo,
