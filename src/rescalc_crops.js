@@ -473,6 +473,7 @@ function boostBodyHtml() {
     return false;
   };
   const html = boostsBySubjectHtml({
+    goldenCats: ["crops"],
     subjects: subjects,
     boosts: boosts,
     appliesTo: appliesTo,

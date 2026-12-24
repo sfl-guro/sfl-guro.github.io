@@ -34,7 +34,7 @@ import { KEY_ICON_DATA } from "./npcgift_data.js";
 
 import { computeHiveSchedule, makeFlowerReadyResolver } from "./hive_schedule.js";
 import { WEATHER_ICON_DATA } from "./weather_icons.js";
-import { setGuardianSelections, WEATHER_EVENTS, weatherOn, weatherEvents, windfallBonus, FRENZIED_FISH_WEATHER_RANKS, weatherPlanAverages, GREAT_FREEZE_PLOT_SHARE, TORNADO_DISABLED_SHARE, TORNADO_BUILDINGS, lureHoneyBonus, heavyRainsCropYield, unprotectedThreat, activeWeatherEvent, coveredByGuardian, itemCover, sunShowerWindows, floodWindows, WEATHER_ITEM_BY_EVENT, WEATHER_ITEM_EVENTS, WEATHER_ITEM_RECIPES, setWeatherItemOverrides, getWeatherItemOverrides, weatherItemPlacedNow, weatherItemSyncedPlaced, lureTier, lureFlower, setLureFlowerOverride, LURE_FLOWER_TIERS, LURE_HONEY, LURE_GUARDIAN_MULTIPLIER, BEE_MIGRATION_HONEY, WEATHER_EVENT_NAMES, seasonAt, greatFreezeLock, tornadoDisabledBuildings } from "./weather.js";
+import { setGuardianSelections, WEATHER_EVENTS, weatherOn, weatherEvents, windfallBonus, FRENZIED_FISH_WEATHER_RANKS, weatherPlanAverages, GREAT_FREEZE_PLOT_SHARE, TORNADO_DISABLED_SHARE, TORNADO_BUILDINGS, lureHoneyBonus, heavyRainsCropYield, unprotectedThreat, activeWeatherEvent, coveredByGuardian, itemCover, sunShowerWindows, floodWindows, WEATHER_ITEM_BY_EVENT, WEATHER_ITEM_EVENTS, WEATHER_ITEM_RECIPES, setWeatherItemOverrides, getWeatherItemOverrides, weatherItemPlacedNow, weatherItemSyncedPlaced, lureTier, lureFlower, setLureFlowerOverride, LURE_FLOWER_TIERS, LURE_HONEY, LURE_GUARDIAN_MULTIPLIER, BEE_MIGRATION_HONEY, WEATHER_EVENT_NAMES, seasonAt, greatFreezeLock, tornadoDisabledBuildings, goldenShrineActiveAt, goldenShrineCovers, GOLDEN_SHRINE_PERMANENT_MS } from "./weather.js";
 
 export const __getIconCache = new Map;
 
@@ -778,6 +778,7 @@ export const IMAGE_ICONS = {
   "Fisher's Hourglass (4h)": "data:image/webp;base64,UklGRsoAAABXRUJQVlA4TL0AAAAvCgAFEF9gpo2UH1/O520TnDBiAmZ2bCiKJKk5F9lCIH5xjQueeEAGSgMAachcMv/iSp4hE4eanP8AgP//+MrbyhJXcDWaJND1K7fRngduW1tvslfbNSyAmCBNYLFAGiGViJIefXgCMpTI1Z/jdoQdIvovJEhoNndAKcWwENEK2bQtMdm2bX1yjI6IGnZp2/aLiyfECyitggMX4w6gNHOOS+Lq742jvSEjw6+YjESwyeL4/N/v//z4j///zwEA",
   "Obsidian Shrine": "data:image/webp;base64,UklGRtQAAABXRUJQVlA4TMgAAAAvEoAFEEegqJEUNnqF8kYDdpCCorZt4GwpVH13J4I9pzSSFDaKfEXSqNwbAoEksO0XC4AMM//fxYKQgrW7DX8HbiPbVpsjqQGogCFEQ+wSRLnxF2D4yg2Ff3ANEf1XmLYNY3X8AnWneABvsf7EHqjXnxrpWX8VG7gL+RJy2UAyiOci8g21rG7X5aY6y9Juye2KZB7yud1wmrskbZNxQztvOmXuiMZZ26SQdAYXosTgAn/yD4YQgpPuFDoEx5MWqCwOvhVgf8BcAA==",
   "Obsidian Shrine (14d)": "data:image/webp;base64,UklGRtQAAABXRUJQVlA4TMgAAAAvEoAFEEegqJEUNnqF8kYDdpCCorZt4GwpVH13J4I9pzSSFDaKfEXSqNwbAoEksO0XC4AMM//fxYKQgrW7DX8HbiPbVpsjqQGogCFEQ+wSRLnxF2D4yg2Ff3ANEf1XmLYNY3X8AnWneABvsf7EHqjXnxrpWX8VG7gL+RJy2UAyiOci8g21rG7X5aY6y9Juye2KZB7yud1wmrskbZNxQztvOmXuiMZZ26SQdAYXosTgAn/yD4YQgpPuFDoEx5MWqCwOvhVgf8BcAA==",
+  "Golden Shrine": "data:image/webp;base64,UklGRmQCAABXRUJQVlA4TFgCAAAvJ0AMEK/AKABARrannwYrAj0kEkEsr83rdomLojSSreajsNlTAooGaIOOo0elDjKSaQAAaXBI2iC5zP7eMUt7Q+uiQCAJbPvFAgAgZUnlsCiXszLpO8f4ZA99dyik4UoiVLDaC/X328JNYptDhxNEO4ctD5voOoMsSbbdtqERSALMeA/73ytw3wXl9D0T0X8HbttGkrxZpN10oTleserpN0T14c8bfbizNz/tWnTVy1dZM68X0eCcpDdziE6wXtsmq4oJTed1QwkZAXoroEEi+qxunGJje6osO0tpD62h8wRoUhVKSE0Oha7JpUlgAAKtzalJM3A592WvTt0/pT9fwsQB6+M89kthePvxLYWlH8+P9Sv60EdC2wcOhjaSvbfJ1kYy41l/xlkzssXHzo/NIrJeAyOce/XcFxgiFOijzcgj0jxYp+M/moLOqi19YWP24PnqbKVgAxf7As4uB++Li3MQyp7xziKQv38LyM6JBHVRhfZ9XmhlMgxG8RLBgguS2WR7lTgnLChEh0Kcy36Pd4AKxVSAxXLAEuYKtcTtUoMGB8PxlsKGLiG60eiYHxsMWmkAHPJjMNARnG5JguvQwSnHTydMG/eQjWmg89N9wadjKntV9k+ZNplD5pxaqDlzVreGW04iM3+LFb/HYYNbRAOtTMKv+f50DwYgkMjMv2LthERYJQLADpGpvcp9wUPlfiORmRJmFZQir5AiiUwO1ABrEwgyX1BLnSUppZE5QKkzcn0kuUaZA4h3wOn6SmIik35NujHN12xxTWRa0uSQpOHr/D/g9xQ=",
   "Trading Shrine": "data:image/webp;base64,UklGRkIBAABXRUJQVlA4TDYBAAAvFcAGEIegJLat6C/sONyqkBQgCC3JRIZvcdRQE8lW88tETh0i0ID/ljoZYDCA0ki2mp8/OipUqIZyqJYusDgIsm0qNvqDPQDA//8pjCa2iTY5dZ0PV5ZzRWyVjsGo0Z7P69N6QsZ2z2WAGEmSFIdveIdj/TdX0wsyoSui/wrbtm3kJN2t0TOGXivgb/HY/gxoBW+TYB7Twqw1CbaugePneECWhGYT+TPRxISccjwOJ2CLCa/Ufhu6kXErHAngjc6AXhYbQAGA62ANRRsWte4Yc84UMzm/XERuqeSWiiG3QLaIAf3t8mCTG50BK9d4c/2hBpT9GoH72l8MKPcFI4fVQMdx3oznsb8YGDRKLBYDXXoBwBudgY4t8ALgwChTIQkuJgHtJ9qdOoDKigkU8yn7X+EXffYM",
   "Trading Shrine (30d)": "data:image/webp;base64,UklGRkIBAABXRUJQVlA4TDYBAAAvFcAGEIegJLat6C/sONyqkBQgCC3JRIZvcdRQE8lW88tETh0i0ID/ljoZYDCA0ki2mp8/OipUqIZyqJYusDgIsm0qNvqDPQDA//8pjCa2iTY5dZ0PV5ZzRWyVjsGo0Z7P69N6QsZ2z2WAGEmSFIdveIdj/TdX0wsyoSui/wrbtm3kJN2t0TOGXivgb/HY/gxoBW+TYB7Twqw1CbaugePneECWhGYT+TPRxISccjwOJ2CLCa/Ufhu6kXErHAngjc6AXhYbQAGA62ANRRsWte4Yc84UMzm/XERuqeSWiiG3QLaIAf3t8mCTG50BK9d4c/2hBpT9GoH72l8MKPcFI4fVQMdx3oznsb8YGDRKLBYDXXoBwBudgY4t8ALgwChTIQkuJgHtJ9qdOoDKigkU8yn7X+EXffYM",
   "Bantam Shrine": "data:image/webp;base64,UklGRhwBAABXRUJQVlA4TBABAAAvEYAGEG+gJACYZnJ28qrJJ6lAfUqgKUAQpQGANMQN7ubb3mK0+ws3qAkAgrF/v0scKdSRRCU9FBAIJIFtv1gAAKpZYvzM8EjOB1e5F+1s673zz88R281ZgFtr29rmNfy95RH8twZRaWZ3zC59cAFKUmeH9Pj1wV+tKn1TiWaI6D/CtG0jt91uAYDhDEEz4bIAMOQN82YGuOyxE3xdxwu+Al9KeYodgSH9K+VsgFcKZoMhhRPDPd3fA/X9/vlK1A15etu9pH106RINdB919920vtu/nedKCb293+9d9rYRvNVb7XZ7OpsJXUpp5cr5lG5LK/dV3iYNW0rLklZWa7Wkn61pjVZQVospE5FABBAeAA==",
@@ -12345,10 +12346,15 @@ export function withBoostEvalAt(at, extend, fn) {
   }
 }
 
+function goldenShrineSelectedNow() {
+  return selectedBoosts.includes("golden_shrine");
+}
+
 function temporaryBoostExpiredAt(id, at) {
   const boost = boostById(id);
   const bare = boost && boost.limitedBoostName;
   if (!bare) return false;
+  if (goldenShrineCovers(bare) && goldenShrineSelectedNow()) return false;
   const entry = LIMITED_TIME_BOOSTS_BY_NAME[bare];
   if (!entry || entry.group === "Buff") return false;
   if (boostEvalExtend && boostEvalExtend.has(bare)) return false;
@@ -12368,6 +12374,8 @@ function isBoostActiveNow(id) {
   if ((id === "power_hour" || id === "power_hour_greenhouse") && isPowerHourExpiredSinceSync()) return false;
   if (ALWAYS_ON_BOOST_IDS.has(id)) return true;
   if (id === "bee_swarm") return beeSwarmActiveCount > 0;
+  const goldenBoost = boostById(id);
+  if (goldenBoost && goldenBoost.limitedBoostName && goldenShrineCovers(goldenBoost.limitedBoostName) && goldenShrineSelectedNow()) return true;
   if (!selectedSkills.includes(id) && !selectedBoosts.includes(id)) return false;
   const boost = boostById(id);
   if (boost && boost.source === "skill") {
@@ -12386,6 +12394,8 @@ export function isBoostDraftActive(id) {
   if (id === "gnome" && farmPanelGameState && !farmPanelGnomeComboPresent()) return false;
   if (ALWAYS_ON_BOOST_IDS.has(id)) return true;
   if (id === "bee_swarm") return beeSwarmActiveCount > 0;
+  const goldenDraftBoost = BOOSTS.find(b => b.id === id);
+  if (goldenDraftBoost && goldenDraftBoost.limitedBoostName && goldenShrineCovers(goldenDraftBoost.limitedBoostName) && boostDraftSelectedBoosts.includes("golden_shrine")) return true;
   if (!selectedSkills.includes(id) && !boostDraftSelectedBoosts.includes(id)) return false;
   const boost = BOOSTS.find(b => b.id === id);
   if (boost && boost.source === "skill") {
@@ -13568,12 +13578,27 @@ function syncWeatherDestructionFromFarmData(g) {
   };
 }
 
+const goldenCoveredNow = new Set;
+
+export function isGoldenShrineCoveredNow(boostName) {
+  const base = shrineBaseName(boostName);
+  return goldenCoveredNow.has(base) || goldenShrineCovers(base) && goldenShrineSelectedNow();
+}
+
+export function goldenRelabel(b) {
+  return b && b.name && isGoldenShrineCoveredNow(b.name) ? Object.assign({}, b, {
+    name: "Golden Shrine"
+  }) : b;
+}
+
 function farmSyncRefreshLimitedBoostActiveState(g) {
   const state = {};
   const protection = {};
   const now = Date.now();
+  goldenCoveredNow.clear();
   LIMITED_TIME_BOOSTS.forEach(entry => {
     const status = farmSyncGetLimitedTimeBoostStatus(g, entry.name, entry.durationMs);
+    if (status.golden) goldenCoveredNow.add(shrineBaseName(entry.name));
     state[entry.name] = {
       active: status.activeCount > 0,
       expiresAt: status.activeCount > 0 ? now + status.remainingMs : 0,
@@ -13810,6 +13835,7 @@ export function isPowerHourExpiredSinceSync() {
 }
 
 export function getLimitedBoostRemainingSec(bareName) {
+  if (goldenShrineCovers(bareName) && goldenShrineSelectedNow()) return GOLDEN_SHRINE_PERMANENT_MS / 1e3;
   const st = limitedBoostActiveState[bareName];
   if (!st || !st.active) return 0;
   return Math.max(0, (st.expiresAt - Date.now()) / 1e3);
@@ -16482,6 +16508,11 @@ export function farmSyncGetLimitedTimeBoostStatus(g, name, durationMs) {
       }
     }
   }
+  if (goldenShrineActiveAt(g, name, now)) {
+    status.golden = true;
+    if (!status.activeCount) status.activeCount = 1;
+    status.remainingMs = GOLDEN_SHRINE_PERMANENT_MS;
+  }
   return status;
 }
 
@@ -16708,6 +16739,7 @@ export function applyFarmBoostsOnly(json) {
   const todayWeatherIds = weatherTodayEventBoostIds(g);
   BOOSTS.forEach(b => {
     if (b.source === "skill") return;
+    if (b.id === "golden_shrine") return;
     if (b.limitedBoostName) {
       if (todayWeatherIds && isWeatherEventBoost(b)) {
         if (todayWeatherIds.includes(b.id) && !freshBoostIds.includes(b.id)) freshBoostIds.push(b.id);
@@ -16719,6 +16751,7 @@ export function applyFarmBoostsOnly(json) {
     const bareName = (b.name || "").replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase();
     if (bareName && normPlaced.has(bareName) && !freshBoostIds.includes(b.id)) freshBoostIds.push(b.id);
   });
+  if (goldenShrineActiveAt(g, "Obsidian Shrine", Date.now()) && !freshBoostIds.includes("golden_shrine")) freshBoostIds.push("golden_shrine");
   const hasFactionQuiver = FACTION_QUIVER_NAMES.some(n => normPlaced.has(n.toLowerCase()));
   if (hasFactionQuiver) {
     FACTION_QUIVER_BOOST_IDS.forEach(id => {
@@ -34221,6 +34254,11 @@ export const PET_FOOD_LISTS = {
 };
 
 const PET_BOOSTS = [ {
+  id: "golden_shrine",
+  name: "Golden Shrine",
+  scope: "goldenShrine",
+  note: "Counts as every covered shrine while placed · never expires"
+}, {
   id: "walrus_onesie_pet",
   name: "Walrus Onesie",
   scope: "petEnergyGlobal",

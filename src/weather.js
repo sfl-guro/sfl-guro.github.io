@@ -258,6 +258,28 @@ export function weatherOverlays(g) {
   return Array.isArray(list) ? list.filter(e => e && typeof e.name === "string" && typeof e.startAt === "number" && typeof e.endAt === "number") : [];
 }
 
+export const GOLDEN_SHRINE_COVERS = [ "Obsidian Shrine", "Fox Shrine", "Hound Shrine", "Boar Shrine", "Sparrow Shrine", "Toucan Shrine", "Collie Shrine", "Badger Shrine", "Stag Shrine", "Mole Shrine", "Bear Shrine", "Tortoise Shrine", "Moth Shrine", "Bantam Shrine" ];
+
+export const GOLDEN_SHRINE_PERMANENT_MS = 1e15;
+
+export function goldenShrineCovers(name) {
+  return GOLDEN_SHRINE_COVERS.includes(name);
+}
+
+export function goldenShrinePeriods(g) {
+  const placed = placementsOf(g, "Golden Shrine").filter(p => !!p.coordinates && typeof p.placedAt === "number").map(p => ({
+    from: p.placedAt,
+    to: Number.MAX_SAFE_INTEGER
+  }));
+  return placed.concat(boostHistoryOf(g, "Golden Shrine"));
+}
+
+export function goldenShrineActiveAt(g, name, at) {
+  if (!goldenShrineCovers(name)) return false;
+  const when = typeof at === "number" ? at : Date.now();
+  return goldenShrinePeriods(g).some(p => p.from <= when && when < p.to);
+}
+
 export function hasWeatherData(g) {
   return weatherEvents(g).length > 0;
 }

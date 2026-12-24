@@ -519,6 +519,7 @@ function boostBodyHtml() {
     return false;
   };
   const html = boostsBySubjectHtml({
+    goldenCats: ["greenhouse"],
     subjects: subjects,
     boosts: boosts,
     appliesTo: appliesTo,

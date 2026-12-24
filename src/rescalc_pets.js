@@ -1,6 +1,8 @@
 import * as calc from "./calculator.js";
 import * as prices from "./prices.js";
 import * as ui from "./ui.js";
+
+import { goldenShrineRowHtml } from "./rescalc_boosts.js";
 import { loadPetResourcesIfNeeded, savePetFoodChecks } from "./storage.js";
 
 const STORE_KEY = "guro_rc_pets_v1";
@@ -949,6 +951,7 @@ function computationBodyHtml() {
 function boostBodyHtml() {
   const list = calc.BOOSTS.filter(b => b.category === "pets" && b.source !== "skill" && !b.petResetPct);
   const rows = list.map(b => {
+    if (b.id === "golden_shrine") return goldenShrineRowHtml([ "pets" ]);
     const locked = calc.isSeasonLocked(b);
     const active = calc.isBoostDraftActive(b.id);
     const mark = locked ? "🔒" : `<input type="checkbox" class="rc-boost-check" tabindex="-1" aria-hidden="true"${active ? " checked" : ""}>`;

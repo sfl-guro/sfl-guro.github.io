@@ -343,6 +343,7 @@ function boostBodyHtml() {
     return false;
   };
   const html = boostsBySubjectHtml({
+    golden: false,
     subjects: subjects,
     boosts: boosts,
     appliesTo: appliesTo,

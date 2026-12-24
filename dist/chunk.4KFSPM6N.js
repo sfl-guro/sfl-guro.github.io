@@ -716,6 +716,7 @@ __export(calculator_exports, {
   getWeatherItemRows: () => getWeatherItemRows,
   globalPlotCount: () => globalPlotCount,
   globalPlotCountTouched: () => globalPlotCountTouched,
+  goldenRelabel: () => goldenRelabel,
   greenhouseBuds: () => greenhouseBuds,
   greenhouseCounts: () => greenhouseCounts,
   gunterActiveTab: () => gunterActiveTab,
@@ -748,6 +749,7 @@ __export(calculator_exports, {
   isFlowerVarietySeasonLocked: () => isFlowerVarietySeasonLocked,
   isFruitInSeason: () => isFruitInSeason,
   isFullMoonToday: () => isFullMoonToday,
+  isGoldenShrineCoveredNow: () => isGoldenShrineCoveredNow,
   isLureOn: () => isLureOn,
   isOmnifeedEnabled: () => isOmnifeedEnabled,
   isOvernightGroundCrop: () => isOvernightGroundCrop,
@@ -2366,6 +2368,23 @@ function weatherEvents(g) {
   if (!Array.isArray(forecast)) return [];
   return forecast.filter((e) => e && typeof e.name === "string" && typeof e.startAt === "number" && typeof e.endAt === "number");
 }
+var GOLDEN_SHRINE_COVERS = ["Obsidian Shrine", "Fox Shrine", "Hound Shrine", "Boar Shrine", "Sparrow Shrine", "Toucan Shrine", "Collie Shrine", "Badger Shrine", "Stag Shrine", "Mole Shrine", "Bear Shrine", "Tortoise Shrine", "Moth Shrine", "Bantam Shrine"];
+var GOLDEN_SHRINE_PERMANENT_MS = 1e15;
+function goldenShrineCovers(name) {
+  return GOLDEN_SHRINE_COVERS.includes(name);
+}
+function goldenShrinePeriods(g) {
+  const placed = placementsOf(g, "Golden Shrine").filter((p) => !!p.coordinates && typeof p.placedAt === "number").map((p) => ({
+    from: p.placedAt,
+    to: Number.MAX_SAFE_INTEGER
+  }));
+  return placed.concat(boostHistoryOf(g, "Golden Shrine"));
+}
+function goldenShrineActiveAt(g, name, at) {
+  if (!goldenShrineCovers(name)) return false;
+  const when = typeof at === "number" ? at : Date.now();
+  return goldenShrinePeriods(g).some((p) => p.from <= when && when < p.to);
+}
 function liveWeatherEvents(g) {
   return weatherEvents(g).filter((e) => weatherOn(g, e.startAt));
 }
@@ -2859,7 +2878,12 @@ function boostWindowsFor(g, name, speed, extend) {
     to: w.to,
     speed
   }));
-  return mergeWindows(live.concat(hist).filter((w) => w.to > w.from));
+  const golden = goldenShrineCovers(name) ? goldenShrinePeriods(g).map((w) => ({
+    from: w.from,
+    to: w.to,
+    speed
+  })) : [];
+  return mergeWindows(live.concat(hist, golden).filter((w) => w.to > w.from));
 }
 function boostHistoryOf2(g, name) {
   const h = asObj2(field2(g, "boostHistory"));
@@ -14246,7 +14270,7 @@ function draftToggleBoost(id) {
     toast(`\u{1F512} ${boost.name} only works in ${seasonLabel} \u2014 switch the season toggle above to turn it on`);
     return;
   }
-  if (!isBoostDraftActive(id) && !hasPlotsNodesData() && !(boost && (boost.category === "cooking" || boost.category === "fishing" || boost.agedFishXpMult || boost.agingTimeMult))) {
+  if (!isBoostDraftActive(id) && !hasPlotsNodesData() && !(boost && (boost.id === "golden_shrine" || boost.category === "cooking" || boost.category === "fishing" || boost.agedFishXpMult || boost.agingTimeMult))) {
     const missing = getMissingPlotNodeFields();
     let msg;
     if (missing.length === 1) {
@@ -14412,7 +14436,7 @@ function renderBoostAppliedList(activeBoosts, itemName, opts) {
   const yieldRows = [];
   const timeRows = [];
   const costRows = [];
-  activeBoosts.forEach((b) => {
+  activeBoosts.map(goldenRelabel).forEach((b) => {
     const itemTier = (BASE_CROPS[itemName] || {}).tier;
     const yieldAdd = getEffectiveYieldAdd(b, itemTier, itemName);
     let aoeWarning = "";
@@ -14623,7 +14647,7 @@ function renderLimitedTimeBoostPanel(wrap, term) {
       if (synced) {
         const status = farmSyncGetLimitedTimeBoostStatus(g, b.name, b.durationMs);
         const qtyTxt = b.group === "Buff" ? "" : `\u{1F392} ${fmt(status.quantity)} in inventory`;
-        const activeTxt = status.activeCount ? `${b.group === "Buff" ? "" : " \xB7 "}\u23F3 ${formatDuration(status.remainingMs / 1e3)} left${status.activeCount > 1 ? ` (\xD7${status.activeCount} active)` : ""}` : ` \xB7 \u{1F4A4} not currently active`;
+        const activeTxt = status.golden ? `${b.group === "Buff" ? "" : " \xB7 "}\u267E\uFE0F never expires (${getBoostIcon("Golden Shrine")}Golden Shrine)` : status.activeCount ? `${b.group === "Buff" ? "" : " \xB7 "}\u23F3 ${formatDuration(status.remainingMs / 1e3)} left${status.activeCount > 1 ? ` (\xD7${status.activeCount} active)` : ""}` : ` \xB7 \u{1F4A4} not currently active`;
         statusHtml = `<div class="lib-item-meta">${qtyTxt}${activeTxt}</div>`;
       }
       return `<div class="lib-item-row" data-limited-boost-id="${b.id}" style="cursor:default;display:block;">
@@ -25171,6 +25195,7 @@ function getActiveShrineDailyCost(...activeBoostArrays) {
       const id = shrineIdFromBoostName(b && b.name);
       if (!id || seen.has(id)) return;
       seen.add(id);
+      if (isGoldenShrineCoveredNow(b.name)) return;
       const haveSyncData = hasLimitedBoostSyncData();
       const coverageFraction = getBoostCoverageFraction(b, 86400, haveSyncData);
       if (coverageFraction <= 0) return;
@@ -25206,6 +25231,7 @@ function getActiveShrineDailyCostStable(...activeBoostArrays) {
       const id = shrineIdFromBoostName(b && b.name);
       if (!id || seen.has(id)) return;
       seen.add(id);
+      if (isGoldenShrineCoveredNow(b.name)) return;
       const cost = computeShrineCost(id);
       if (cost && cost.dailyCost > 0) {
         const shareCount = getShrineAffectedItemCount(b.name);
@@ -31065,7 +31091,7 @@ function petWearables(g) {
 }
 function petBoostContext(g, nowMs) {
   const worn = petWearables(g);
-  const hound = petCollectiblesAll(g, "Hound Shrine").some((x) => num(x.createdAt) + HOUND_MS + num(x.extendedMs) > nowMs);
+  const hound = petCollectiblesAll(g, "Hound Shrine").some((x) => num(x.createdAt) + HOUND_MS + num(x.extendedMs) > nowMs) || goldenShrineActiveAt(g, "Hound Shrine", nowMs);
   const bowls = petCollectiblesAll(g, "Pet Bowls").some((x) => num(x.readyAt) <= nowMs && !!x.coordinates && !x.used);
   return {
     hound,
@@ -37500,6 +37526,21 @@ function fpCoinsHave(g) {
 function cookingCollectibleEntry(g, def, extendSet, horizonFn) {
   const now = Date.now();
   const duration = BOOST_EXPIRY_MS[def.name];
+  if (goldenShrineActiveAt(g, def.name, now)) {
+    return {
+      key: def.name,
+      name: def.name,
+      kind: "collectible",
+      status: "active",
+      permanent: true,
+      expiresAt: 0,
+      remainingSec: 0,
+      needed: 0,
+      costItems: [],
+      canExtend: false,
+      reason: "Covered by a placed Golden Shrine - never expires"
+    };
+  }
   const placed = placementsOf2(g, def.name).filter((p) => p && typeof p.createdAt === "number" && p.coordinates && typeof p.removedAt !== "number");
   let expiresAt = 0;
   placed.forEach((p) => {
@@ -39588,11 +39629,11 @@ function farmPanelCropMachineBoostHtml(row3) {
         const appliedNote = noteGroups.length ? ` <span class="boost-proc-note">(${noteGroups.map((a) => `${a.kind}${a.value} x${a.count}`).join(", ")})</span>` : "";
         rows.push(`<div class="boost-applied-row is-yield">${getBoostIcon(name)}<b>${escapeHtml(name)}</b> <span class="boost-total-value">+${fmt(c.gains[name])}</span>${cropIcon}${appliedNote}</div>`);
       });
-      (c.boosts || []).filter((b) => b.timeMult && b.timeMult !== 1 && !(c.gains[b.name] > 1e-9)).forEach((b) => {
+      (c.boosts || []).map(goldenRelabel).filter((b) => b.timeMult && b.timeMult !== 1 && !(c.gains[b.name] > 1e-9)).forEach((b) => {
         rows.push(`<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">${escapeHtml(b.valueText || "")}</span></div>`);
       });
     } else {
-      (c.boosts || []).forEach((b) => {
+      (c.boosts || []).map(goldenRelabel).forEach((b) => {
         rows.push(`<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">${escapeHtml(b.valueText || "")}</span></div>`);
       });
       Object.keys(c.crits || {}).forEach((name) => {
@@ -39948,7 +39989,7 @@ function farmPanelRenderAnimalYieldBoostList(boosts, productNames, products, fal
   });
   yieldEntries.sort((a, b) => a.productIndex - b.productIndex);
   const yieldHtmlParts = yieldEntries.map((e) => e.html);
-  const timeHtmlParts = (timeBoosts || []).map((b) => {
+  const timeHtmlParts = (timeBoosts || []).map(goldenRelabel).map((b) => {
     const boostIcon = getBoostIcon(b.name);
     const mult = (b.timeMult || 1) * (b.timeMultAll || 1);
     const pct2 = (1 - mult) * 100;
@@ -39956,7 +39997,7 @@ function farmPanelRenderAnimalYieldBoostList(boosts, productNames, products, fal
     const savedNote = secondsSaved != null ? ` <span class="boost-total-value">-${farmPanelFormatSpiceDuration(secondsSaved)}</span>` : "";
     return `<div class="boost-applied-row is-time">${boostIcon}<b>${escapeHtml(b.name)}</b> <span class="boost-mult-note">(-${fmtAnimal(pct2)}% cycle time)</span>${savedNote}</div>`;
   });
-  const costHtmlParts = (costBoosts || []).map((b) => {
+  const costHtmlParts = (costBoosts || []).map(goldenRelabel).map((b) => {
     const parts = [];
     if (b.freeFeed) parts.push("free feed");
     if (b.feedMult) parts.push(`\xD7${b.feedMult} feed`);
@@ -40101,7 +40142,7 @@ function farmPanelRenderNodeYieldBoostList(row3, summary, produceIcon) {
     return `<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b>${guardianNote} <span class="boost-total-value">${b.total < 0 ? "-" : "+"}${fmt(Math.abs(b.total))}</span>${produceIcon}${appliedNote}</div>`;
   });
   const seenTime = /* @__PURE__ */ new Set();
-  const timeBoostSources = (row3.activeBoosts || []).concat(row3.exactTimeBoosts || []);
+  const timeBoostSources = (row3.activeBoosts || []).concat(row3.exactTimeBoosts || []).map(goldenRelabel);
   const timeHtmlParts = timeBoostSources.filter((b) => b.timeMult && b.timeMult !== 1 && !seenTime.has(b.name) && seenTime.add(b.name)).map((b) => {
     const boostIcon = getBoostIcon(b.name);
     const pct2 = (1 - b.timeMult) * 100;
@@ -40111,7 +40152,7 @@ function farmPanelRenderNodeYieldBoostList(row3, summary, produceIcon) {
   });
   const speedHtmlParts = [];
   const swarmHtmlParts = [];
-  const hiveBoosts = row3.isHoneyCard ? getActiveBoostsForHive() : [];
+  const hiveBoosts = row3.isHoneyCard ? getActiveBoostsForHive().map(goldenRelabel) : [];
   const hiveNum = (v) => (Math.round(v * 100) / 100).toString();
   hiveBoosts.forEach((b) => {
     const line = (cls, text) => `<div class="boost-applied-row ${cls}">${getBoostIconAnyFallback(b.name)}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">${text}</span></div>`;
@@ -40551,7 +40592,9 @@ function farmPanelRenderLimitedBlock(list, openKey, runsText) {
   const rowsHtml = list.map((e) => {
     const icon = e.kind === "oil" ? getIcon("Oil") : getBoostIcon(e.name);
     let badgeHtml;
-    if (e.status === "active") {
+    if (e.permanent) {
+      badgeHtml = `<span class="hive-time-pill guro-frame is-ready">Never expires</span>`;
+    } else if (e.status === "active") {
       badgeHtml = `<span class="hive-time-pill guro-frame farm-countdown" data-base="${e.remainingSec}">${guroCountdownText(e.remainingSec)}</span><span class="hive-time-clock">${cookingQueueClockText(e.expiresAt)}</span>`;
     } else if (e.status === "enough") {
       badgeHtml = `<span class="hive-time-pill guro-frame is-ready">Enough</span>`;
@@ -40574,7 +40617,7 @@ function farmPanelRenderLimitedBlock(list, openKey, runsText) {
 function farmPanelRenderCookingBoostList(row3) {
   const yieldHtmlParts = (row3.yieldBoostTotals || []).map((b) => `<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">+${fmtCookQty(b.total)}</span>${farmPanelNoteText(b.applied)}</div>`);
   const chanceHtmlParts = (row3.chanceBoosts || []).map((b) => `<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b> <span class="boost-mult-note">(${escapeHtml(b.note)})</span></div>`);
-  const timeHtmlParts = (row3.timeBoosts || []).map((b) => {
+  const timeHtmlParts = (row3.timeBoosts || []).map(goldenRelabel).map((b) => {
     const boostIcon = getBoostIcon(b.name);
     if (b.kind === "oil") return `<div class="boost-applied-row is-time">${boostIcon}<b>${escapeHtml(b.name)}</b> <span class="boost-mult-note">(-${fmt(b.pct)}% cook time with Oil)</span></div>`;
     return `<div class="boost-applied-row is-time">${boostIcon}<b>${escapeHtml(b.name)}</b> <span class="boost-mult-note">(cook time reduced)</span></div>`;
@@ -43147,6 +43190,7 @@ var IMAGE_ICONS = {
   "Fisher's Hourglass (4h)": "data:image/webp;base64,UklGRsoAAABXRUJQVlA4TL0AAAAvCgAFEF9gpo2UH1/O520TnDBiAmZ2bCiKJKk5F9lCIH5xjQueeEAGSgMAachcMv/iSp4hE4eanP8AgP//+MrbyhJXcDWaJND1K7fRngduW1tvslfbNSyAmCBNYLFAGiGViJIefXgCMpTI1Z/jdoQdIvovJEhoNndAKcWwENEK2bQtMdm2bX1yjI6IGnZp2/aLiyfECyitggMX4w6gNHOOS+Lq742jvSEjw6+YjESwyeL4/N/v//z4j///zwEA",
   "Obsidian Shrine": "data:image/webp;base64,UklGRtQAAABXRUJQVlA4TMgAAAAvEoAFEEegqJEUNnqF8kYDdpCCorZt4GwpVH13J4I9pzSSFDaKfEXSqNwbAoEksO0XC4AMM//fxYKQgrW7DX8HbiPbVpsjqQGogCFEQ+wSRLnxF2D4yg2Ff3ANEf1XmLYNY3X8AnWneABvsf7EHqjXnxrpWX8VG7gL+RJy2UAyiOci8g21rG7X5aY6y9Juye2KZB7yud1wmrskbZNxQztvOmXuiMZZ26SQdAYXosTgAn/yD4YQgpPuFDoEx5MWqCwOvhVgf8BcAA==",
   "Obsidian Shrine (14d)": "data:image/webp;base64,UklGRtQAAABXRUJQVlA4TMgAAAAvEoAFEEegqJEUNnqF8kYDdpCCorZt4GwpVH13J4I9pzSSFDaKfEXSqNwbAoEksO0XC4AMM//fxYKQgrW7DX8HbiPbVpsjqQGogCFEQ+wSRLnxF2D4yg2Ff3ANEf1XmLYNY3X8AnWneABvsf7EHqjXnxrpWX8VG7gL+RJy2UAyiOci8g21rG7X5aY6y9Juye2KZB7yud1wmrskbZNxQztvOmXuiMZZ26SQdAYXosTgAn/yD4YQgpPuFDoEx5MWqCwOvhVgf8BcAA==",
+  "Golden Shrine": "data:image/webp;base64,UklGRmQCAABXRUJQVlA4TFgCAAAvJ0AMEK/AKABARrannwYrAj0kEkEsr83rdomLojSSreajsNlTAooGaIOOo0elDjKSaQAAaXBI2iC5zP7eMUt7Q+uiQCAJbPvFAgAgZUnlsCiXszLpO8f4ZA99dyik4UoiVLDaC/X328JNYptDhxNEO4ctD5voOoMsSbbdtqERSALMeA/73ytw3wXl9D0T0X8HbttGkrxZpN10oTleserpN0T14c8bfbizNz/tWnTVy1dZM68X0eCcpDdziE6wXtsmq4oJTed1QwkZAXoroEEi+qxunGJje6osO0tpD62h8wRoUhVKSE0Oha7JpUlgAAKtzalJM3A592WvTt0/pT9fwsQB6+M89kthePvxLYWlH8+P9Sv60EdC2wcOhjaSvbfJ1kYy41l/xlkzssXHzo/NIrJeAyOce/XcFxgiFOijzcgj0jxYp+M/moLOqi19YWP24PnqbKVgAxf7As4uB++Li3MQyp7xziKQv38LyM6JBHVRhfZ9XmhlMgxG8RLBgguS2WR7lTgnLChEh0Kcy36Pd4AKxVSAxXLAEuYKtcTtUoMGB8PxlsKGLiG60eiYHxsMWmkAHPJjMNARnG5JguvQwSnHTydMG/eQjWmg89N9wadjKntV9k+ZNplD5pxaqDlzVreGW04iM3+LFb/HYYNbRAOtTMKv+f50DwYgkMjMv2LthERYJQLADpGpvcp9wUPlfiORmRJmFZQir5AiiUwO1ABrEwgyX1BLnSUppZE5QKkzcn0kuUaZA4h3wOn6SmIik35NujHN12xxTWRa0uSQpOHr/D/g9xQ=",
   "Trading Shrine": "data:image/webp;base64,UklGRkIBAABXRUJQVlA4TDYBAAAvFcAGEIegJLat6C/sONyqkBQgCC3JRIZvcdRQE8lW88tETh0i0ID/ljoZYDCA0ki2mp8/OipUqIZyqJYusDgIsm0qNvqDPQDA//8pjCa2iTY5dZ0PV5ZzRWyVjsGo0Z7P69N6QsZ2z2WAGEmSFIdveIdj/TdX0wsyoSui/wrbtm3kJN2t0TOGXivgb/HY/gxoBW+TYB7Twqw1CbaugePneECWhGYT+TPRxISccjwOJ2CLCa/Ufhu6kXErHAngjc6AXhYbQAGA62ANRRsWte4Yc84UMzm/XERuqeSWiiG3QLaIAf3t8mCTG50BK9d4c/2hBpT9GoH72l8MKPcFI4fVQMdx3oznsb8YGDRKLBYDXXoBwBudgY4t8ALgwChTIQkuJgHtJ9qdOoDKigkU8yn7X+EXffYM",
   "Trading Shrine (30d)": "data:image/webp;base64,UklGRkIBAABXRUJQVlA4TDYBAAAvFcAGEIegJLat6C/sONyqkBQgCC3JRIZvcdRQE8lW88tETh0i0ID/ljoZYDCA0ki2mp8/OipUqIZyqJYusDgIsm0qNvqDPQDA//8pjCa2iTY5dZ0PV5ZzRWyVjsGo0Z7P69N6QsZ2z2WAGEmSFIdveIdj/TdX0wsyoSui/wrbtm3kJN2t0TOGXivgb/HY/gxoBW+TYB7Twqw1CbaugePneECWhGYT+TPRxISccjwOJ2CLCa/Ufhu6kXErHAngjc6AXhYbQAGA62ANRRsWte4Yc84UMzm/XERuqeSWiiG3QLaIAf3t8mCTG50BK9d4c/2hBpT9GoH72l8MKPcFI4fVQMdx3oznsb8YGDRKLBYDXXoBwBudgY4t8ALgwChTIQkuJgHtJ9qdOoDKigkU8yn7X+EXffYM",
   "Bantam Shrine": "data:image/webp;base64,UklGRhwBAABXRUJQVlA4TBABAAAvEYAGEG+gJACYZnJ28qrJJ6lAfUqgKUAQpQGANMQN7ubb3mK0+ws3qAkAgrF/v0scKdSRRCU9FBAIJIFtv1gAAKpZYvzM8EjOB1e5F+1s673zz88R281ZgFtr29rmNfy95RH8twZRaWZ3zC59cAFKUmeH9Pj1wV+tKn1TiWaI6D/CtG0jt91uAYDhDEEz4bIAMOQN82YGuOyxE3xdxwu+Al9KeYodgSH9K+VsgFcKZoMhhRPDPd3fA/X9/vlK1A15etu9pH106RINdB919920vtu/nedKCb293+9d9rYRvNVb7XZ7OpsJXUpp5cr5lG5LK/dV3iYNW0rLklZWa7Wkn61pjVZQVospE5FABBAeAA==",
@@ -54174,10 +54218,14 @@ function withBoostEvalAt(at, extend, fn) {
     boostEvalExtend = prevExtend;
   }
 }
+function goldenShrineSelectedNow() {
+  return selectedBoosts.includes("golden_shrine");
+}
 function temporaryBoostExpiredAt(id, at) {
   const boost = boostById(id);
   const bare = boost && boost.limitedBoostName;
   if (!bare) return false;
+  if (goldenShrineCovers(bare) && goldenShrineSelectedNow()) return false;
   const entry = LIMITED_TIME_BOOSTS_BY_NAME[bare];
   if (!entry || entry.group === "Buff") return false;
   if (boostEvalExtend && boostEvalExtend.has(bare)) return false;
@@ -54195,6 +54243,8 @@ function isBoostActiveNow(id) {
   if ((id === "power_hour" || id === "power_hour_greenhouse") && isPowerHourExpiredSinceSync()) return false;
   if (ALWAYS_ON_BOOST_IDS.has(id)) return true;
   if (id === "bee_swarm") return beeSwarmActiveCount > 0;
+  const goldenBoost = boostById(id);
+  if (goldenBoost && goldenBoost.limitedBoostName && goldenShrineCovers(goldenBoost.limitedBoostName) && goldenShrineSelectedNow()) return true;
   if (!selectedSkills.includes(id) && !selectedBoosts.includes(id)) return false;
   const boost = boostById(id);
   if (boost && boost.source === "skill") {
@@ -54211,6 +54261,8 @@ function isBoostDraftActive(id) {
   if (id === "gnome" && farmPanelGameState && !farmPanelGnomeComboPresent()) return false;
   if (ALWAYS_ON_BOOST_IDS.has(id)) return true;
   if (id === "bee_swarm") return beeSwarmActiveCount > 0;
+  const goldenDraftBoost = BOOSTS.find((b) => b.id === id);
+  if (goldenDraftBoost && goldenDraftBoost.limitedBoostName && goldenShrineCovers(goldenDraftBoost.limitedBoostName) && boostDraftSelectedBoosts.includes("golden_shrine")) return true;
   if (!selectedSkills.includes(id) && !boostDraftSelectedBoosts.includes(id)) return false;
   const boost = BOOSTS.find((b) => b.id === id);
   if (boost && boost.source === "skill") {
@@ -55332,12 +55384,24 @@ function syncWeatherDestructionFromFarmData(g) {
     destroyedIds
   };
 }
+var goldenCoveredNow = /* @__PURE__ */ new Set();
+function isGoldenShrineCoveredNow(boostName) {
+  const base = shrineBaseName(boostName);
+  return goldenCoveredNow.has(base) || goldenShrineCovers(base) && goldenShrineSelectedNow();
+}
+function goldenRelabel(b) {
+  return b && b.name && isGoldenShrineCoveredNow(b.name) ? Object.assign({}, b, {
+    name: "Golden Shrine"
+  }) : b;
+}
 function farmSyncRefreshLimitedBoostActiveState(g) {
   const state2 = {};
   const protection = {};
   const now = Date.now();
+  goldenCoveredNow.clear();
   LIMITED_TIME_BOOSTS.forEach((entry) => {
     const status = farmSyncGetLimitedTimeBoostStatus(g, entry.name, entry.durationMs);
+    if (status.golden) goldenCoveredNow.add(shrineBaseName(entry.name));
     state2[entry.name] = {
       active: status.activeCount > 0,
       expiresAt: status.activeCount > 0 ? now + status.remainingMs : 0,
@@ -55558,6 +55622,7 @@ function isPowerHourExpiredSinceSync() {
   return !!(st && st.active && Date.now() >= st.expiresAt);
 }
 function getLimitedBoostRemainingSec(bareName) {
+  if (goldenShrineCovers(bareName) && goldenShrineSelectedNow()) return GOLDEN_SHRINE_PERMANENT_MS / 1e3;
   const st = limitedBoostActiveState[bareName];
   if (!st || !st.active) return 0;
   return Math.max(0, (st.expiresAt - Date.now()) / 1e3);
@@ -57965,6 +58030,11 @@ function farmSyncGetLimitedTimeBoostStatus(g, name, durationMs) {
       }
     }
   }
+  if (goldenShrineActiveAt(g, name, now)) {
+    status.golden = true;
+    if (!status.activeCount) status.activeCount = 1;
+    status.remainingMs = GOLDEN_SHRINE_PERMANENT_MS;
+  }
   return status;
 }
 function farmSyncGetResourceFeePercent(g) {
@@ -58167,6 +58237,7 @@ function applyFarmBoostsOnly(json) {
   const todayWeatherIds = weatherTodayEventBoostIds(g);
   BOOSTS.forEach((b) => {
     if (b.source === "skill") return;
+    if (b.id === "golden_shrine") return;
     if (b.limitedBoostName) {
       if (todayWeatherIds && isWeatherEventBoost(b)) {
         if (todayWeatherIds.includes(b.id) && !freshBoostIds.includes(b.id)) freshBoostIds.push(b.id);
@@ -58178,6 +58249,7 @@ function applyFarmBoostsOnly(json) {
     const bareName = (b.name || "").replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase();
     if (bareName && normPlaced.has(bareName) && !freshBoostIds.includes(b.id)) freshBoostIds.push(b.id);
   });
+  if (goldenShrineActiveAt(g, "Obsidian Shrine", Date.now()) && !freshBoostIds.includes("golden_shrine")) freshBoostIds.push("golden_shrine");
   const hasFactionQuiver = FACTION_QUIVER_NAMES.some((n) => normPlaced.has(n.toLowerCase()));
   if (hasFactionQuiver) {
     FACTION_QUIVER_BOOST_IDS.forEach((id) => {
@@ -75095,6 +75167,11 @@ var PET_FOOD_LISTS = {
   hard: PET_HARD_FOODS
 };
 var PET_BOOSTS = [{
+  id: "golden_shrine",
+  name: "Golden Shrine",
+  scope: "goldenShrine",
+  note: "Counts as every covered shrine while placed \xB7 never expires"
+}, {
   id: "walrus_onesie_pet",
   name: "Walrus Onesie",
   scope: "petEnergyGlobal",

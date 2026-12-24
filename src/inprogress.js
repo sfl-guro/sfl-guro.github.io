@@ -1,10 +1,10 @@
 import { withAnimalFeedContext, ANIMAL_FEED_CHOICES, ICONS, NPC_ICONS, ALL_ANIMAL_PRODUCTS, ANIMAL_BASE_CYCLE_SEC, ANIMAL_DATA, ANIMAL_XP_THRESHOLDS, ANIMAL_PRODUCT_LOOKUP, ASCENSION_RANK_DATA, BAIT_RECIPES, BASE_CROPS, BASE_FRUITS, BASE_GREENHOUSE, BASE_STOCK_TOOLS, BEE_SWARM_ICON, BOOSTS, CALENDAR_SEASONAL_BOOSTS, COIN_ICON, COOKING_BUILDINGS, COOKING_BUILDING_ICONS, COOKING_CAKE_DISHES, COOKING_FOOD_IMAGES, COOKING_RECIPES, CRIMSTONE_KNOWN_IDS, CROPS_GLOBAL_EXCLUDED_FROM_GREENHOUSE, CROP_AOE_RANKS, CROP_HARVEST_SEC, CROP_KNOWN_IDS, CROP_PRNG_EXCLUDE, FARM_LEVEL_NODES, FARM_PANEL_SCROLL_IDLE_MS, FEED_LABELS, FERMENTATION_BAIT_FAMILIES, FERMENTATION_SPICE_KNOWN_IDS, FERMENTATION_STATIC_RECIPES, FISH_AGING_KNOWN_IDS, FISH_SALT_DATA, FLOWER_ICON, FLOWER_SEEDS, FLOWER_VARIETIES, FOOD_KNOWN_IDS, FRUIT_KNOWN_IDS, FRUIT_PRNG_EXCLUDE, GAMESTATE_SECTION_KEYS, GEM_ICON, GOLD_KNOWN_IDS, IMAGE_ICONS, IRON_KNOWN_IDS, MUTANT_TYPE_EMOJI, OIL_BONUS_DROP_AMOUNT, OIL_SINGLE_HARVEST_BASE, PATCH_FRUIT_ONLY_GLOBAL_BOOSTS_EXCLUDED_FROM_GREENHOUSE, RCM_GREENHOUSE_ICON_HTML, REQUIRED_FOOD_QTY_MAP, RESOURCE_DATA, RESOURCE_NODE_TIERS, SALT_BASE_CHARGE_CAP, SALT_BASE_TIME_SEC, SALT_BASE_YIELD, SALT_KNOWN_ID, SPICE_RECIPES, SPICE_STATIC_RECIPES, STONE_KNOWN_IDS, SYNODIC_MONTH_DAYS, TREE_KNOWN_IDS, __farmPanelSaveGameStateHandle, __gameStateSectionLenSigs, __set___farmPanelSaveGameStateHandle, __set___gameStateSectionLenSigs, allResourceBudBoostEntries, applyFarmBoostsOnly, applyFarmSkillsOnly, coinPerFlower, coinsToFlower, computeAgedFishFigures, computeAnimalFeedFigures, computeAnimalRealProgress, computeAnimalTypeFigures, computeAnimalYieldsForLevel, computeBoostedCropStats, computeBoostedStock, computeBoostedFlowerVarietyStats, computeBoostedFruitStats, computeBoostedGreenhouseStats, computeBoostedLavaPitStats, computeBoostedResourceStats, computeComposterFigures, composterRollWorms, BASE_COMPOSTERS, previewSeason, computeDestroyedCropPlotIds, computeHiveStats, computeHoneyRestockBreakdown, computeQtyRestockGems, computeSpiceFigures, currentSeason, escapeHtml, farmIdPromptStartSync, farmSyncExtractBudTraits, farmSyncExtractGameState, farmSyncExtractPetTraits, farmSyncFindBagByNameHeuristic, farmSyncGetAnimalRecords, farmSyncGetCoords, farmSyncGetPetRecords, farmSyncPickActivePlacedInstances, feePercent, fmt, fmtAnimal, fmtAnimalCost, fullMoonSeedStockQty, getActiveAnimalBoosts, getActiveBoostsForHive, getActiveFeedInfo, getActiveSaltRechargeMult, getActiveSaltYieldBonus, getActiveSeasonGuardianName, getAnimalLevelFromXp, animalProduceMarkCount, animalNextClaimLevel, getAscensionRank, getBeeSwarmPerSwarmYield, getCurrentChapterMutantSet, getCurrentChapterName, getEffectiveYieldAdd, getNodeIconHtml, getNodeLabel, getPowerHourWindow, getSpiceLickDurationHarvests, getTruffleSeasoningSleeps, getSpiceEffectForAnimalType, isBoostActive, isCropInSeason, isOvernightGroundCrop, isSkillActive, onDeferredInitialRenderDone, parseYieldBoostAmount, resourceBuds, saltSculptureLevel, sculptureEffects, sflPrngChance, syncCookingCountsFromInventory, withBoostEvalAt } from "./calculator.js";
 
-import { weatherModeNow, weatherLiveBegin, weatherLiveEnd } from "./calculator.js";
+import { weatherModeNow, weatherLiveBegin, weatherLiveEnd, goldenRelabel } from "./calculator.js";
 import { CONFIRM_ICON } from "./confirm_icon.js";
 
 import { computeHiveSchedule, makeFlowerReadyResolver, HIVE_FULL_RAW } from "./hive_schedule.js";
-import { weatherOn, weatherEvents, weatherHoneyBonus, BEE_MIGRATION_HONEY, lureTier, placementsOf as weatherPlacementsOf, itemUsedUntil, coveredByGuardian, guardianOutAt, WEATHER_EVENTS as WX_EVENTS, GUARDIAN_BY_SEASON as WX_GUARDIANS, weatherItemPlacedNow as wxPlacedNow, WEATHER_ITEM_EVENTS, WEATHER_ITEM_RECIPES, windfallBonus, heavyRainsCropYield, unprotectedThreat, tornadoDisabledBuildings, isBuildingDisabled, greatFreezeLock } from "./weather.js";
+import { weatherOn, weatherEvents, weatherHoneyBonus, BEE_MIGRATION_HONEY, lureTier, placementsOf as weatherPlacementsOf, itemUsedUntil, coveredByGuardian, guardianOutAt, WEATHER_EVENTS as WX_EVENTS, GUARDIAN_BY_SEASON as WX_GUARDIANS, weatherItemPlacedNow as wxPlacedNow, WEATHER_ITEM_EVENTS, WEATHER_ITEM_RECIPES, windfallBonus, heavyRainsCropYield, unprotectedThreat, tornadoDisabledBuildings, isBuildingDisabled, greatFreezeLock, goldenShrineActiveAt } from "./weather.js";
 
 import { findLivePriceForName, SFL_COMMUNITY_PROXY_BASE, SFL_NFT_PRICE_API, SFL_PROXY_BASE, computeRestockCost24h, cookingCostMode, cookingIngredientUnitCostCoins, fishSaltCostFlower, getActiveShrineDailyCostStable, getItemCostByName, getRestockGemCost, restocksForMode, getSpiceCostPerUseFlower, hasFreeSaltRakeCost, honeyCostFlowerForSpiceRack, marketItems, pickledVegCost, refinedSaltUnitCostFlower, saltCostFlowerForSpiceRack } from "./prices.js";
 
@@ -4160,6 +4160,21 @@ function fpCoinsHave(g) {
 function cookingCollectibleEntry(g, def, extendSet, horizonFn) {
   const now = Date.now();
   const duration = BOOST_EXPIRY_MS[def.name];
+  if (goldenShrineActiveAt(g, def.name, now)) {
+    return {
+      key: def.name,
+      name: def.name,
+      kind: "collectible",
+      status: "active",
+      permanent: true,
+      expiresAt: 0,
+      remainingSec: 0,
+      needed: 0,
+      costItems: [],
+      canExtend: false,
+      reason: "Covered by a placed Golden Shrine - never expires"
+    };
+  }
   const placed = placementsOf(g, def.name).filter(p => p && typeof p.createdAt === "number" && p.coordinates && typeof p.removedAt !== "number");
   let expiresAt = 0;
   placed.forEach(p => {
@@ -6281,11 +6296,11 @@ function farmPanelCropMachineBoostHtml(row) {
         const appliedNote = noteGroups.length ? ` <span class="boost-proc-note">(${noteGroups.map(a => `${a.kind}${a.value} x${a.count}`).join(", ")})</span>` : "";
         rows.push(`<div class="boost-applied-row is-yield">${getBoostIcon(name)}<b>${escapeHtml(name)}</b> <span class="boost-total-value">+${fmt(c.gains[name])}</span>${cropIcon}${appliedNote}</div>`);
       });
-      (c.boosts || []).filter(b => b.timeMult && b.timeMult !== 1 && !(c.gains[b.name] > 1e-9)).forEach(b => {
+      (c.boosts || []).map(goldenRelabel).filter(b => b.timeMult && b.timeMult !== 1 && !(c.gains[b.name] > 1e-9)).forEach(b => {
         rows.push(`<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">${escapeHtml(b.valueText || "")}</span></div>`);
       });
     } else {
-      (c.boosts || []).forEach(b => {
+      (c.boosts || []).map(goldenRelabel).forEach(b => {
         rows.push(`<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">${escapeHtml(b.valueText || "")}</span></div>`);
       });
       Object.keys(c.crits || {}).forEach(name => {
@@ -6647,7 +6662,7 @@ function farmPanelRenderAnimalYieldBoostList(boosts, productNames, products, fal
   });
   yieldEntries.sort((a, b) => a.productIndex - b.productIndex);
   const yieldHtmlParts = yieldEntries.map(e => e.html);
-  const timeHtmlParts = (timeBoosts || []).map(b => {
+  const timeHtmlParts = (timeBoosts || []).map(goldenRelabel).map(b => {
     const boostIcon = getBoostIcon(b.name);
     const mult = (b.timeMult || 1) * (b.timeMultAll || 1);
     const pct = (1 - mult) * 100;
@@ -6655,7 +6670,7 @@ function farmPanelRenderAnimalYieldBoostList(boosts, productNames, products, fal
     const savedNote = secondsSaved != null ? ` <span class="boost-total-value">-${farmPanelFormatSpiceDuration(secondsSaved)}</span>` : "";
     return `<div class="boost-applied-row is-time">${boostIcon}<b>${escapeHtml(b.name)}</b> <span class="boost-mult-note">(-${fmtAnimal(pct)}% cycle time)</span>${savedNote}</div>`;
   });
-  const costHtmlParts = (costBoosts || []).map(b => {
+  const costHtmlParts = (costBoosts || []).map(goldenRelabel).map(b => {
     const parts = [];
     if (b.freeFeed) parts.push("free feed");
     if (b.feedMult) parts.push(`×${b.feedMult} feed`);
@@ -6807,7 +6822,7 @@ function farmPanelRenderNodeYieldBoostList(row, summary, produceIcon) {
     return `<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b>${guardianNote} <span class="boost-total-value">${b.total < 0 ? "-" : "+"}${fmt(Math.abs(b.total))}</span>${produceIcon}${appliedNote}</div>`;
   });
   const seenTime = new Set;
-  const timeBoostSources = (row.activeBoosts || []).concat(row.exactTimeBoosts || []);
+  const timeBoostSources = (row.activeBoosts || []).concat(row.exactTimeBoosts || []).map(goldenRelabel);
   const timeHtmlParts = timeBoostSources.filter(b => b.timeMult && b.timeMult !== 1 && !seenTime.has(b.name) && seenTime.add(b.name)).map(b => {
     const boostIcon = getBoostIcon(b.name);
     const pct = (1 - b.timeMult) * 100;
@@ -6817,7 +6832,7 @@ function farmPanelRenderNodeYieldBoostList(row, summary, produceIcon) {
   });
   const speedHtmlParts = [];
   const swarmHtmlParts = [];
-  const hiveBoosts = row.isHoneyCard ? getActiveBoostsForHive() : [];
+  const hiveBoosts = row.isHoneyCard ? getActiveBoostsForHive().map(goldenRelabel) : [];
   const hiveNum = v => (Math.round(v * 100) / 100).toString();
   hiveBoosts.forEach(b => {
     const line = (cls, text) => `<div class="boost-applied-row ${cls}">${getBoostIconAnyFallback(b.name)}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">${text}</span></div>`;
@@ -7144,7 +7159,9 @@ function farmPanelRenderLimitedBlock(list, openKey, runsText) {
   const rowsHtml = list.map(e => {
     const icon = e.kind === "oil" ? getIcon("Oil") : getBoostIcon(e.name);
     let badgeHtml;
-    if (e.status === "active") {
+    if (e.permanent) {
+      badgeHtml = `<span class="hive-time-pill guro-frame is-ready">Never expires</span>`;
+    } else if (e.status === "active") {
       badgeHtml = `<span class="hive-time-pill guro-frame farm-countdown" data-base="${e.remainingSec}">${guroCountdownText(e.remainingSec)}</span><span class="hive-time-clock">${cookingQueueClockText(e.expiresAt)}</span>`;
     } else if (e.status === "enough") {
       badgeHtml = `<span class="hive-time-pill guro-frame is-ready">Enough</span>`;
@@ -7168,7 +7185,7 @@ function farmPanelRenderLimitedBlock(list, openKey, runsText) {
 function farmPanelRenderCookingBoostList(row) {
   const yieldHtmlParts = (row.yieldBoostTotals || []).map(b => `<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b> <span class="boost-total-value">+${fmtCookQty(b.total)}</span>${farmPanelNoteText(b.applied)}</div>`);
   const chanceHtmlParts = (row.chanceBoosts || []).map(b => `<div class="boost-applied-row is-yield">${getBoostIcon(b.name)}<b>${escapeHtml(b.name)}</b> <span class="boost-mult-note">(${escapeHtml(b.note)})</span></div>`);
-  const timeHtmlParts = (row.timeBoosts || []).map(b => {
+  const timeHtmlParts = (row.timeBoosts || []).map(goldenRelabel).map(b => {
     const boostIcon = getBoostIcon(b.name);
     if (b.kind === "oil") return `<div class="boost-applied-row is-time">${boostIcon}<b>${escapeHtml(b.name)}</b> <span class="boost-mult-note">(-${fmt(b.pct)}% cook time with Oil)</span></div>`;
     return `<div class="boost-applied-row is-time">${boostIcon}<b>${escapeHtml(b.name)}</b> <span class="boost-mult-note">(cook time reduced)</span></div>`;

@@ -466,6 +466,7 @@ function computationBodyHtml() {
 function boostBodyHtml() {
   const boosts = calc.BOOSTS.filter(b => b.source !== "skill" && !b.hiddenFromOwnPanel && (b.category === "salt" && b.scope === "saltGlobal" || b.category === "tools" && b.scope === "tool" && b.target === "Salt Rake"));
   const html = boostsBySubjectHtml({
+    golden: false,
     subjects: [ {
       name: "Salt",
       icon: ui.getIcon("Salt")
