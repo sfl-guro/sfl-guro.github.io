@@ -34,7 +34,7 @@ import { KEY_ICON_DATA } from "./npcgift_data.js";
 
 import { computeHiveSchedule, makeFlowerReadyResolver } from "./hive_schedule.js";
 import { WEATHER_ICON_DATA } from "./weather_icons.js";
-import { setGuardianSelections, WEATHER_EVENTS, weatherOn, weatherEvents, windfallBonus, FRENZIED_FISH_WEATHER_RANKS, weatherPlanAverages, GREAT_FREEZE_PLOT_SHARE, TORNADO_DISABLED_SHARE, TORNADO_BUILDINGS, lureHoneyBonus, heavyRainsCropYield, unprotectedThreat, activeWeatherEvent, coveredByGuardian, itemCover, sunShowerWindows, floodWindows, WEATHER_ITEM_BY_EVENT, WEATHER_ITEM_EVENTS, WEATHER_ITEM_RECIPES, setWeatherItemOverrides, getWeatherItemOverrides, weatherItemPlacedNow, weatherItemSyncedPlaced, lureTier, lureFlower, setLureFlowerOverride, LURE_FLOWER_TIERS, LURE_HONEY, LURE_GUARDIAN_MULTIPLIER, BEE_MIGRATION_HONEY, WEATHER_EVENT_NAMES, seasonAt, greatFreezeLock, tornadoDisabledBuildings, goldenShrineActiveAt, goldenShrineCovers, GOLDEN_SHRINE_PERMANENT_MS } from "./weather.js";
+import { setGuardianSelections, WEATHER_EVENTS, weatherOn, weatherEvents, windfallBonus, FRENZIED_FISH_WEATHER_RANKS, weatherPlanAverages, GREAT_FREEZE_PLOT_SHARE, TORNADO_DISABLED_SHARE, TORNADO_BUILDINGS, lureHoneyBonus, heavyRainsCropYield, unprotectedThreat, activeWeatherEvent, coveredByGuardian, itemCover, sunShowerWindows, floodWindows, WEATHER_ITEM_BY_EVENT, WEATHER_ITEM_EVENTS, WEATHER_ITEM_RECIPES, setWeatherItemOverrides, getWeatherItemOverrides, weatherItemPlacedNow, weatherItemSyncedPlaced, lureTier, lureFlower, setLureFlowerOverride, LURE_FLOWER_TIERS, LURE_HONEY, LURE_GUARDIAN_MULTIPLIER, BEE_MIGRATION_HONEY, WEATHER_EVENT_NAMES, seasonAt, greatFreezeLock, tornadoDisabledBuildings, goldenShrineActiveAt, goldenShrineCovers, GOLDEN_SHRINE_PERMANENT_MS, weatherValuesNow, weatherOverlayActive, hasOverlaySchedule } from "./weather.js";
 
 export const __getIconCache = new Map;
 
@@ -3354,6 +3354,9 @@ export function computeBoostedStock(baseStock, kind, itemName) {
 export const SYNODIC_MONTH_DAYS = 29.530588853;
 
 export function isFullMoonToday(date) {
+  if (weatherGNow && weatherOn(weatherGNow, date ? date.getTime() : Date.now()) && hasOverlaySchedule(weatherGNow)) {
+    return weatherOverlayActive(weatherGNow, "fullMoon", date ? date.getTime() : Date.now());
+  }
   date = date || new Date;
   const knownFullMoonUTC = Date.UTC(2024, 0, 25, 17, 54, 0);
   const synodicMonthMs = SYNODIC_MONTH_DAYS * 864e5;
@@ -5151,7 +5154,7 @@ function computeBoostedGreenhouseStatsUncached(name, baseYield, baseTimeSec, nod
   active.forEach(b => {
     const coverageFraction = getBoostCoverageFraction(b, windowSec, haveSyncData);
     const budKey = b.isBud && b.budId ? b.budId : null;
-    const ghBaseAdd = weatherModeNow && b.limitedBoostName === "Bountiful Harvest" ? simWeatherMode ? .4 : weatherBountifulNow : weatherModeNow && b.limitedBoostName === "Heavy Rains" ? weatherRainsNow : b.yieldAdd;
+    const ghBaseAdd = weatherModeNow && b.limitedBoostName === "Bountiful Harvest" ? simWeatherMode ? wxVals().windfall.bountifulHarvest : weatherBountifulNow : weatherModeNow && b.limitedBoostName === "Heavy Rains" ? weatherRainsNow : b.yieldAdd;
     const ghYieldAdd = ghBaseAdd && b.limitedBoostName === "Bountiful Harvest" && weatherGuardianDoubles(b, {
       name: name,
       kind: "greenhouse"
@@ -6182,7 +6185,7 @@ const CORE_CROP_BOOSTS = [ {
   seasons: [ "Spring", "Winter" ],
   limitedBoostName: "Sunshower",
   syncDetected: true,
-  note: "Weather event (Spring & Winter) - crops grow 1.3x faster for the day (1.6x with a Shade Cloth or the season Guardian placed, 2x with both). Crop plots only - not the Greenhouse. Auto-detected via farm sync."
+  note: "Weather event (Spring & Winter) - crops grow 2x faster (3x with a Shade Cloth or the season Guardian placed, 4x with both); events starting before the one-day weather run 1.3x / 1.6x / 2x. Crop plots only - not the Greenhouse. Auto-detected via farm sync."
 }, {
   id: "power_hour",
   name: "Power hour",
@@ -6202,7 +6205,7 @@ const CORE_CROP_BOOSTS = [ {
   seasons: [ "Summer", "Autumn", "Winter" ],
   limitedBoostName: "Bountiful Harvest",
   syncDetected: true,
-  note: "Weather event (Summer, Autumn & Winter) - +0.4 yield on every crop and fruit harvest (+0.8 with the season Guardian placed when it started). Also boosts Greenhouse crops. Auto-detected via farm sync."
+  note: "Weather event (Summer, Autumn & Winter) - +1 yield on every crop and fruit harvest (+2 with the season Guardian placed when it started); events starting before the one-day weather give +0.4 (+0.8). Also boosts Greenhouse crops. Auto-detected via farm sync."
 }, {
   id: "tornado",
   name: "Tornado",
@@ -6279,7 +6282,7 @@ const CORE_CROP_BOOSTS = [ {
   seasons: [ "Spring", "Summer", "Autumn" ],
   limitedBoostName: "Bee Migration",
   syncDetected: true,
-  note: "Weather event (Spring, Summer & Autumn) - honey production +0.2 (+0.3 with the season Guardian), plus the Wildflower Lure bonus."
+  note: "Weather event (Spring, Summer & Autumn) - honey production +0.5 (+1 with the season Guardian), plus the Wildflower Lure bonus (doubled by the Guardian); events starting before the one-day weather give +0.2 (+0.3) and a x1.5 Lure."
 }, {
   id: "fish_frenzy_event",
   name: "Fish Frenzy",
@@ -6295,7 +6298,7 @@ const CORE_CROP_BOOSTS = [ {
   target: null,
   season: "Summer",
   guardianSeason: "Summer",
-  note: "Built collectible - placed at the start of a Summer event it doubles Bountiful Harvest's bonus (+0.8), boosts Bee Migration and Fish Frenzy and fully covers Insect Plague."
+  note: "Built collectible - placed at the start of a Summer event it doubles Bountiful Harvest's bonus, boosts Bee Migration and Fish Frenzy and fully covers Insect Plague."
 }, {
   id: "autumn_guardian",
   name: "Autumn Guardian",
@@ -6303,7 +6306,7 @@ const CORE_CROP_BOOSTS = [ {
   target: null,
   season: "Autumn",
   guardianSeason: "Autumn",
-  note: "Built collectible - placed at the start of an Autumn event it doubles Bountiful Harvest's bonus (+0.8), boosts Heavy Rains, Bee Migration and Fish Frenzy and fully covers Tornado."
+  note: "Built collectible - placed at the start of an Autumn event it doubles Bountiful Harvest's bonus, boosts Heavy Rains, Bee Migration and Fish Frenzy and fully covers Tornado."
 }, {
   id: "winter_guardian",
   name: "Winter Guardian",
@@ -6311,7 +6314,7 @@ const CORE_CROP_BOOSTS = [ {
   target: null,
   season: "Winter",
   guardianSeason: "Winter",
-  note: "Built collectible - placed at the start of a Winter event it doubles Bountiful Harvest's bonus (+0.8), raises Sunshower to 1.6x, boosts Fish Frenzy and fully covers Great Freeze."
+  note: "Built collectible - placed at the start of a Winter event it doubles Bountiful Harvest's bonus, raises Sunshower one speed step, boosts Fish Frenzy and fully covers Great Freeze."
 }, {
   id: "spring_guardian",
   name: "Spring Guardian",
@@ -6319,7 +6322,7 @@ const CORE_CROP_BOOSTS = [ {
   target: null,
   season: "Spring",
   guardianSeason: "Spring",
-  note: "Built collectible - placed at the start of a Spring event it raises Sunshower to 1.6x, boosts Heavy Rains, Bee Migration and Fish Frenzy and fully covers Flood."
+  note: "Built collectible - placed at the start of a Spring event it raises Sunshower one speed step, boosts Heavy Rains, Bee Migration and Fish Frenzy and fully covers Flood."
 } ];
 
 CORE_CROP_BOOSTS.forEach(b => {
@@ -6754,7 +6757,7 @@ const SKILL_FISHING = [ {
   id: "skill_frenzied_fish",
   name: "Frenzied Fish",
   skillTier: 3,
-  note: "During Fish Frenzy: rank 1 60% chance of +1 fish, rank 2 +1 fish, rank 3 +1 fish and 20% chance of another +1 (calendar Fish Frenzy: +1/+2/+3 fish, 50% chance of another +1 on ranks 1-2)"
+  note: "During Fish Frenzy: +1/+2/+3 fish per reel, plus a 50% chance of another +1 on ranks 1-2 (events starting before the one-day weather: rank 1 60% chance of +1 fish, rank 2 +1 fish, rank 3 +1 fish and 20% chance of another +1)"
 }, {
   id: "skill_fishy_feast",
   name: "Fishy Feast",
@@ -9775,7 +9778,7 @@ const FRUIT_BOOSTS = [ {
   limitedBoostName: "Bountiful Harvest",
   syncDetected: true,
   hiddenFromOwnPanel: true,
-  note: "Weather event (Summer, Autumn & Winter) - +0.4 yield on every fruit harvest (+0.8 with the season Guardian). Auto-detected via farm sync. Toggle it from the Crops tab."
+  note: "Weather event (Summer, Autumn & Winter) - +1 yield on every fruit harvest (+2 with the season Guardian; +0.4 / +0.8 for events before the one-day weather). Auto-detected via farm sync. Toggle it from the Crops tab."
 }, {
   id: "legendary_shrine_fruit",
   name: "Legendary Shrine (1d)",
@@ -12539,7 +12542,7 @@ export function getEffectiveYieldAdd(b, tier, cropName, ctx) {
   if (b.composterFertilizer && b.fertilizer) {
     add *= getFertilizerPotencyMult(b.fertilizer);
   }
-  if (weatherModeNow && b.limitedBoostName === "Bountiful Harvest") add = simWeatherMode ? .4 : weatherBountifulNow;
+  if (weatherModeNow && b.limitedBoostName === "Bountiful Harvest") add = simWeatherMode ? wxVals().windfall.bountifulHarvest : weatherBountifulNow;
   if (weatherModeNow && b.limitedBoostName === "Heavy Rains") add = weatherRainsNow;
   if (b.limitedBoostName === "Bountiful Harvest" && weatherGuardianDoubles(b, ctx || {
     name: cropName,
@@ -12605,7 +12608,7 @@ function computeBoostedCropStatsUncached(cropName, baseYield, baseTimeSec, plotC
       const effectiveTimeMult = b.limitedBoostName === "Sunshower" && weatherModeNow ? 1 / (simWeatherMode ? weatherGuardianDoubles(b, {
         name: cropName,
         kind: "crop"
-      }) ? weatherClothNow ? 2 : 1.6 : weatherClothNow ? 1.6 : 1.3 : weatherSunSpeedNow) : b.limitedBoostName === "Sunshower" && weatherGuardianDoubles(b, {
+      }) ? weatherClothNow ? wxVals().sun.both : wxVals().sun.boosted : weatherClothNow ? wxVals().sun.boosted : wxVals().sun.base : weatherSunSpeedNow) : b.limitedBoostName === "Sunshower" && weatherGuardianDoubles(b, {
         name: cropName,
         kind: "crop"
       }) ? b.timeMult * .5 : b.timeMult;
@@ -13141,6 +13144,10 @@ let limitedBoostActiveState = {};
 
 export let calendarDebuffProtection = {};
 
+function wxVals() {
+  return weatherValuesNow(weatherGNow);
+}
+
 export let weatherModeNow = false;
 
 export let weatherSunSpeedNow = 1.3;
@@ -13270,7 +13277,8 @@ export function getLureFlowerChoices() {
 
 export function weatherBeeForcedValue() {
   const blessed = weatherGuardianForEvent("beeMigration");
-  return (blessed ? .3 : .2) + (isLureOn() ? lureHoneyBonus(lureTier(weatherGNow), blessed) : 0);
+  const v = wxVals();
+  return (blessed ? v.bee.eventBlessed : v.bee.event) + (isLureOn() ? lureHoneyBonus(lureTier(weatherGNow), blessed, v.lureMult) : 0);
 }
 
 function weatherBeeEventDays() {
@@ -13294,7 +13302,7 @@ function weatherLureAppliedBonus(blessed, tier) {
   const entry = WEATHER_STATE_ENTRIES.find(x => x.key === "beeMigration");
   const raw = entry ? weatherAvgFor(entry.name) : null;
   if (raw && !raw.forced && raw.durSum > 0) return raw.lureValue || 0;
-  return isLureOn() ? lureHoneyBonus(tier, blessed) : 0;
+  return isLureOn() ? lureHoneyBonus(tier, blessed, wxVals().lureMult) : 0;
 }
 
 export function getLureInfo(visited) {
@@ -13302,8 +13310,9 @@ export function getLureInfo(visited) {
   const tier = LURE_FLOWER_TIERS[flower] || 1;
   const blessed = weatherGuardianForEvent("beeMigration");
   const on = isLureOn();
-  const eventBase = blessed ? BEE_MIGRATION_HONEY.eventBlessed : BEE_MIGRATION_HONEY.event;
-  const lureBonus = lureHoneyBonus(tier, blessed);
+  const wv = wxVals();
+  const eventBase = blessed ? wv.bee.eventBlessed : wv.bee.event;
+  const lureBonus = lureHoneyBonus(tier, blessed, wv.lureMult);
   const beeFraction = weatherPlanFraction("beeMigration");
   const beeActive = beeFraction > 0;
   const duration = weatherBeeEventDays();
@@ -13331,7 +13340,7 @@ export function getLureInfo(visited) {
   const costPerEventDay = costPerLure / duration.days;
   const costPerDay = applies ? beeFraction * costPerEventDay : 0;
   const appliedBonus = weatherLureAppliedBonus(blessed, tier);
-  const guardianGain = Math.round((BEE_MIGRATION_HONEY.eventBlessed - BEE_MIGRATION_HONEY.event + (on ? lureHoneyBonus(tier, true) - lureHoneyBonus(tier, false) : 0)) * 1e6) / 1e6;
+  const guardianGain = Math.round((wv.bee.eventBlessed - wv.bee.event + (on ? lureHoneyBonus(tier, true, wv.lureMult) - lureHoneyBonus(tier, false, wv.lureMult) : 0)) * 1e6) / 1e6;
   const beeAvgValue = beeActive ? weatherPlanValue("beeMigration", weatherBeeForcedValue()) : 0;
   const beeContribLure = beeFraction * appliedBonus;
   const beeContribBase = beeFraction * Math.max(0, beeAvgValue - appliedBonus);
@@ -13344,7 +13353,7 @@ export function getLureInfo(visited) {
     eventBase: eventBase,
     lureBonus: lureBonus,
     lureBase: LURE_HONEY[tier],
-    guardianMult: LURE_GUARDIAN_MULTIPLIER,
+    guardianMult: wv.lureMult,
     totalDuringEvent: baseTotal,
     beeFraction: beeFraction,
     beeActive: beeActive,
@@ -13638,9 +13647,10 @@ function farmSyncRefreshLimitedBoostActiveState(g) {
     const sunBlessed = weatherGuardianForEvent("sunshower");
     const rainBlessed = weatherGuardianForEvent("heavyRains");
     const bountyBlessed = weatherGuardianForEvent("bountifulHarvest");
-    weatherSunSpeedNow = rawValue("sunshower", weatherClothNow && sunBlessed ? 2 : weatherClothNow || sunBlessed ? 1.6 : 1.3);
+    const wv = weatherValuesNow(g);
+    weatherSunSpeedNow = rawValue("sunshower", weatherClothNow && sunBlessed ? wv.sun.both : weatherClothNow || sunBlessed ? wv.sun.boosted : wv.sun.base);
     weatherRainsNow = rawValue("heavyRains", placedItem("Merino Wool Insulation") ? rainBlessed ? .3 : .2 : rainBlessed ? 0 : -.2);
-    weatherBountifulNow = rawValue("bountifulHarvest", bountyBlessed ? .8 : .4);
+    weatherBountifulNow = rawValue("bountifulHarvest", bountyBlessed ? wv.windfall.bountifulHarvest * 2 : wv.windfall.bountifulHarvest);
   } else {
     weatherSunSpeedNow = 1.3;
     weatherRainsNow = 0;
@@ -32979,7 +32989,8 @@ const FRENZIED_FISH_CRIT = [ 50, 50, 0 ];
 export function getFrenziedFishInfo() {
   if (!isSkillActive("skill_frenzied_fish")) return null;
   const i = Math.min(Math.max(getAscensionRank("skill_frenzied_fish"), 1), 3) - 1;
-  if (weatherModeNow) return {
+  const frenzyOneDay = weatherFrenzyNow ? !!weatherFrenzyNow.oneDay : wxVals().oneDay;
+  if (weatherModeNow && !frenzyOneDay) return {
     flat: FRENZIED_FISH_WEATHER_RANKS.flat[i],
     crit: FRENZIED_FISH_WEATHER_RANKS.crit[i]
   };
@@ -33060,7 +33071,7 @@ export function fishCatchYieldMult(tier) {
   if (tier === "expert") mult += caveSkillValue("skill_fishy_gamble") / 100;
   if (weatherModeNow && !simWeatherMode) {
     const frenzyShare = fishFrenzyOn ? 1 : weatherPlanFraction("fishFrenzy");
-    if (frenzyShare > 0) mult += frenzyShare * (weatherPlanValue("fishFrenzy", weatherGuardianForEvent("fishFrenzy") ? .8 : .4) + getFrenziedFishExtra());
+    if (frenzyShare > 0) mult += frenzyShare * (weatherPlanValue("fishFrenzy", wxVals().windfall.fishFrenzy * (weatherGuardianForEvent("fishFrenzy") ? 2 : 1)) + getFrenziedFishExtra());
   } else if (fishFrenzyOn) mult += getFrenziedFishExtra();
   if (typeof fishingBoostYieldAdd === "function") mult += fishingBoostYieldAdd(tier);
   return mult;

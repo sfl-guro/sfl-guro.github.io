@@ -138,7 +138,25 @@ export const WEATHER_ITEM_RECIPES = {
 
 export const LURE_FLOWER_TIERS = { "Red Pansy": 1, "Yellow Pansy": 1, "Purple Pansy": 2, "White Pansy": 2, "Blue Pansy": 1, "Red Cosmos": 4, "Yellow Cosmos": 1, "Purple Cosmos": 1, "White Cosmos": 4, "Blue Cosmos": 1, "Prism Petal": 4, "Red Balloon Flower": 1, "Yellow Balloon Flower": 4, "Purple Balloon Flower": 4, "White Balloon Flower": 3, "Blue Balloon Flower": 1, "Red Daffodil": 2, "Yellow Daffodil": 4, "Purple Daffodil": 1, "White Daffodil": 2, "Blue Daffodil": 4, "Celestial Frostbloom": 3, "Red Carnation": 4, "Yellow Carnation": 3, "Purple Carnation": 3, "White Carnation": 3, "Blue Carnation": 4, "Red Lotus": 3, "Yellow Lotus": 3, "Purple Lotus": 4, "White Lotus": 3, "Blue Lotus": 4, "Primula Enigma": 4, "Red Edelweiss": 2, "Yellow Edelweiss": 2, "Purple Edelweiss": 2, "White Edelweiss": 3, "Blue Edelweiss": 3, "Red Gladiolus": 3, "Yellow Gladiolus": 2, "Purple Gladiolus": 2, "White Gladiolus": 3, "Blue Gladiolus": 2, "Red Lavender": 2, "Yellow Lavender": 3, "Purple Lavender": 3, "White Lavender": 2, "Blue Lavender": 3, "Red Clover": 3, "Yellow Clover": 2, "Purple Clover": 3, "White Clover": 3, "Blue Clover": 2 };
 
+export const ONE_DAY_WEATHER_FROM = Date.UTC(2026, 11, 28);
+
+export const BETA_ONE_DAY_WEATHER_FROM = Date.UTC(2026, 11, 21);
+
+export function oneDayWeatherFrom(g) {
+  return hasBetaPass(g) ? BETA_ONE_DAY_WEATHER_FROM : ONE_DAY_WEATHER_FROM;
+}
+
+export function isOneDayWeather(startAt, g) {
+  return startAt >= oneDayWeatherFrom(g);
+}
+
 export const SUN_SHOWER_SPEED = {
+  base: 2,
+  boosted: 3,
+  both: 4
+};
+
+export const MULTI_DAY_SUN_SHOWER_SPEED = {
   base: 1.3,
   boosted: 1.6,
   both: 2
@@ -149,6 +167,11 @@ export const FLOOD_SPEED = .5;
 export const FLOOD_HONEY_FACTOR = .5;
 
 export const WINDFALL_BONUS = {
+  bountifulHarvest: 1,
+  fishFrenzy: 1
+};
+
+export const MULTI_DAY_WINDFALL_BONUS = {
   bountifulHarvest: .4,
   fishFrenzy: .4
 };
@@ -161,6 +184,11 @@ export const HEAVY_RAINS_CROP_YIELD = {
 };
 
 export const BEE_MIGRATION_HONEY = {
+  event: .5,
+  eventBlessed: 1
+};
+
+export const MULTI_DAY_BEE_MIGRATION_HONEY = {
   event: .2,
   eventBlessed: .3
 };
@@ -172,7 +200,24 @@ export const LURE_HONEY = {
   4: 1.5
 };
 
-export const LURE_GUARDIAN_MULTIPLIER = 1.5;
+export const LURE_GUARDIAN_MULTIPLIER = 2;
+
+export const MULTI_DAY_LURE_GUARDIAN_MULTIPLIER = 1.5;
+
+export function weatherValuesAt(g, startAt) {
+  const oneDay = isOneDayWeather(startAt, g);
+  return {
+    oneDay: oneDay,
+    sun: oneDay ? SUN_SHOWER_SPEED : MULTI_DAY_SUN_SHOWER_SPEED,
+    windfall: oneDay ? WINDFALL_BONUS : MULTI_DAY_WINDFALL_BONUS,
+    bee: oneDay ? BEE_MIGRATION_HONEY : MULTI_DAY_BEE_MIGRATION_HONEY,
+    lureMult: oneDay ? LURE_GUARDIAN_MULTIPLIER : MULTI_DAY_LURE_GUARDIAN_MULTIPLIER
+  };
+}
+
+export function weatherValuesNow(g) {
+  return weatherValuesAt(g, Date.now());
+}
 
 export const FRENZIED_FISH_WEATHER_RANKS = {
   flat: [ 0, 1, 1 ],
@@ -278,6 +323,16 @@ export function goldenShrineActiveAt(g, name, at) {
   if (!goldenShrineCovers(name)) return false;
   const when = typeof at === "number" ? at : Date.now();
   return goldenShrinePeriods(g).some(p => p.from <= when && when < p.to);
+}
+
+export function weatherOverlayActive(g, name, now) {
+  const at = typeof now === "number" ? now : Date.now();
+  return weatherOverlays(g).concat(weatherEvents(g)).some(o => o.name === name && o.startAt <= at && at < o.endAt);
+}
+
+export function hasOverlaySchedule(g) {
+  const special = e => e.name === "fullMoon" || e.name === "doubleDelivery";
+  return weatherOverlays(g).some(special) || weatherEvents(g).some(special);
 }
 
 export function hasWeatherData(g) {
@@ -413,12 +468,16 @@ export function windfallBonus(g, name, events, now) {
     amount: 0
   };
   const guardian = guardianOutAt(g, event.startAt);
+  const base = weatherValuesAt(g, event.startAt).windfall[name];
+  const oneDay = isOneDayWeather(event.startAt, g);
   if (!guardian) return {
-    amount: WINDFALL_BONUS[name]
+    amount: base,
+    oneDay: oneDay
   };
   return {
-    amount: WINDFALL_BONUS[name] * 2,
-    guardian: guardian
+    amount: base * 2,
+    guardian: guardian,
+    oneDay: oneDay
   };
 }
 
@@ -460,6 +519,7 @@ export function sunShowerWindows(g) {
   const events = liveWeatherEvents(g);
   const cloth = itemCoverWindows(g, "Shade Cloth", events);
   return events.filter(e => e.name === "sunshower").flatMap(event => {
+    const sunSpeeds = weatherValuesAt(g, event.startAt).sun;
     const guardian = seasonGuardianAt(event.startAt);
     const placed = guardian ? guardianPlacedPeriods(g, guardian) : [];
     const cuts = [ event.startAt, event.endAt, ...cloth.concat(placed).flatMap(p => [ p.from, p.to ]) ].filter(at => at >= event.startAt && at <= event.endAt);
@@ -469,7 +529,7 @@ export function sunShowerWindows(g) {
       const to = points[index + 1];
       const withCloth = covers(cloth, from);
       const withGuardian = covers(placed, from);
-      const speed = withCloth && withGuardian ? SUN_SHOWER_SPEED.both : withCloth || withGuardian ? SUN_SHOWER_SPEED.boosted : SUN_SHOWER_SPEED.base;
+      const speed = withCloth && withGuardian ? sunSpeeds.both : withCloth || withGuardian ? sunSpeeds.boosted : sunSpeeds.base;
       const last = windows[windows.length - 1];
       if (last && last.to === from && last.speed === speed) {
         last.to = to;
@@ -495,8 +555,9 @@ export function floodWindows(g) {
   return withoutWindows(floods, itemCoverWindows(g, "Sandbag", events));
 }
 
-export function lureHoneyBonus(tier, blessed) {
-  return Math.round(LURE_HONEY[tier] * (blessed ? LURE_GUARDIAN_MULTIPLIER : 1) * 1e6) / 1e6;
+export function lureHoneyBonus(tier, blessed, mult) {
+  const guardianMult = typeof mult === "number" ? mult : LURE_GUARDIAN_MULTIPLIER;
+  return Math.round(LURE_HONEY[tier] * (blessed ? guardianMult : 1) * 1e6) / 1e6;
 }
 
 export function weatherHoneyBonus(g, events, at) {
@@ -512,10 +573,13 @@ export function weatherHoneyBonus(g, events, at) {
   const guardian = seasonGuardianAt(event.startAt);
   const blessed = !!guardian && covers(guardianPlacedPeriods(g, guardian), at);
   const lure = covers(itemCoverWindows(g, "Wildflower Lure", events), at);
-  let amount = blessed ? BEE_MIGRATION_HONEY.eventBlessed : BEE_MIGRATION_HONEY.event;
-  if (lure) amount += lureHoneyBonus(lureTier(g), blessed);
+  const values = weatherValuesAt(g, event.startAt);
+  const base = blessed ? values.bee.eventBlessed : values.bee.event;
+  let amount = base;
+  if (lure) amount += lureHoneyBonus(lureTier(g), blessed, values.lureMult);
   return {
     amount: Math.round(amount * 1e6) / 1e6,
+    base: base,
     boostsUsed: [ ...blessed && guardian ? [ guardian ] : [], ...lure ? [ "Wildflower Lure" ] : [] ]
   };
 }
@@ -580,10 +644,14 @@ export function fishFrenzyAt(g, now) {
   if (!weatherOn(g, at)) return null;
   const events = weatherEvents(g);
   const amount = windfallBonus(g, "fishFrenzy", events, at);
-  return amount.amount > 0 ? {
+  if (!(amount.amount > 0)) return null;
+  return amount.oneDay ? {
+    fish: amount.amount,
+    guardian: amount.guardian
+  } : {
     chance: Math.round(amount.amount * 100),
     guardian: amount.guardian
-  } : null;
+  };
 }
 
 export function weatherItemStatus(g, item, now) {
@@ -669,12 +737,13 @@ export function weatherPlanAverages(g) {
       lureValue: 0
     });
     let value = 0;
-    if (e.name === "sunshower") value = cloth && blessed ? SUN_SHOWER_SPEED.both : cloth || blessed ? SUN_SHOWER_SPEED.boosted : SUN_SHOWER_SPEED.base;
+    const values = weatherValuesAt(g, e.startAt);
+    if (e.name === "sunshower") value = cloth && blessed ? values.sun.both : cloth || blessed ? values.sun.boosted : values.sun.base;
     else if (e.name === "heavyRains") value = insulation ? blessed ? HEAVY_RAINS_CROP_YIELD.itemBlessed : HEAVY_RAINS_CROP_YIELD.item : blessed ? HEAVY_RAINS_CROP_YIELD.eventBlessed : HEAVY_RAINS_CROP_YIELD.event;
-    else if (e.name === "bountifulHarvest" || e.name === "fishFrenzy") value = WINDFALL_BONUS[e.name] * (blessed ? 2 : 1);
+    else if (e.name === "bountifulHarvest" || e.name === "fishFrenzy") value = values.windfall[e.name] * (blessed ? 2 : 1);
     else if (e.name === "beeMigration") {
-      const lureAdd = lure ? lureHoneyBonus(lureTier(g), blessed) : 0;
-      value = (blessed ? BEE_MIGRATION_HONEY.eventBlessed : BEE_MIGRATION_HONEY.event) + lureAdd;
+      const lureAdd = lure ? lureHoneyBonus(lureTier(g), blessed, values.lureMult) : 0;
+      value = (blessed ? values.bee.eventBlessed : values.bee.event) + lureAdd;
       entry.lureSum += lureAdd * dur;
     }
     if (!covered) entry.fraction += dur / span;

@@ -4,7 +4,7 @@ import { weatherModeNow, weatherLiveBegin, weatherLiveEnd, goldenRelabel } from 
 import { CONFIRM_ICON } from "./confirm_icon.js";
 
 import { computeHiveSchedule, makeFlowerReadyResolver, HIVE_FULL_RAW } from "./hive_schedule.js";
-import { weatherOn, weatherEvents, weatherHoneyBonus, BEE_MIGRATION_HONEY, lureTier, placementsOf as weatherPlacementsOf, itemUsedUntil, coveredByGuardian, guardianOutAt, WEATHER_EVENTS as WX_EVENTS, GUARDIAN_BY_SEASON as WX_GUARDIANS, weatherItemPlacedNow as wxPlacedNow, WEATHER_ITEM_EVENTS, WEATHER_ITEM_RECIPES, windfallBonus, heavyRainsCropYield, unprotectedThreat, tornadoDisabledBuildings, isBuildingDisabled, greatFreezeLock, goldenShrineActiveAt } from "./weather.js";
+import { weatherOn, weatherEvents, weatherHoneyBonus, lureTier, placementsOf as weatherPlacementsOf, itemUsedUntil, coveredByGuardian, guardianOutAt, WEATHER_EVENTS as WX_EVENTS, GUARDIAN_BY_SEASON as WX_GUARDIANS, weatherItemPlacedNow as wxPlacedNow, WEATHER_ITEM_EVENTS, WEATHER_ITEM_RECIPES, windfallBonus, heavyRainsCropYield, unprotectedThreat, tornadoDisabledBuildings, isBuildingDisabled, greatFreezeLock, goldenShrineActiveAt } from "./weather.js";
 
 import { findLivePriceForName, SFL_COMMUNITY_PROXY_BASE, SFL_NFT_PRICE_API, SFL_PROXY_BASE, computeRestockCost24h, cookingCostMode, cookingIngredientUnitCostCoins, fishSaltCostFlower, getActiveShrineDailyCostStable, getItemCostByName, getRestockGemCost, restocksForMode, getSpiceCostPerUseFlower, hasFreeSaltRakeCost, honeyCostFlowerForSpiceRack, marketItems, pickledVegCost, refinedSaltUnitCostFlower, saltCostFlowerForSpiceRack } from "./prices.js";
 
@@ -3242,7 +3242,7 @@ function farmPanelComputeInProgressRaw(json, opts) {
       if (bonus.amount > 0) {
         const guardian = bonus.boostsUsed.find(n => n !== "Wildflower Lure") || null;
         const lureOn = bonus.boostsUsed.includes("Wildflower Lure");
-        const base = guardian ? BEE_MIGRATION_HONEY.eventBlessed : BEE_MIGRATION_HONEY.event;
+        const base = bonus.base;
         honeyWeather = {
           total: bonus.amount,
           base: base,

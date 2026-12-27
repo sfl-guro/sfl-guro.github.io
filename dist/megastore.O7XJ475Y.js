@@ -4,7 +4,7 @@ import {
   GAME_ICON_DATA,
   escapeHtml,
   getIcon
-} from "./chunk.4KFSPM6N.js";
+} from "./chunk.PDYROSLA.js";
 import "./chunk.XKJMJZUJ.js";
 import "./chunk.LPEVZJ4B.js";
 import "./chunk.D3PHX6VZ.js";

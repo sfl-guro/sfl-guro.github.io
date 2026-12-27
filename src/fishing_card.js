@@ -1,5 +1,5 @@
 import { escapeHtml, farmSyncExtractGameState, farmSyncCollectEquippedAndPlacedNames, sflPrngChance, COIN_ICON, FLOWER_ICON, coinsToFlower, coinPerFlower, CRUSTACEAN_NAMES, getDailyFishingLimitInfoFromState, fishingBoostsActiveByScope, fishRodIsFree, fishRodUnitCoins, fishRodSectionHtml, fishRodUsageHtml, fishSetRodMatMode, fishTreasurePrice, fishMarketFlowerPrice, fishDigFmt, fishFrenzyOn } from "./calculator.js";
-import { weatherOn, fishFrenzyAt, FRENZIED_FISH_WEATHER_RANKS } from "./weather.js";
+import { weatherOn, fishFrenzyAt, FRENZIED_FISH_WEATHER_RANKS, weatherValuesNow } from "./weather.js";
 
 import { getIcon, getBoostIcon, hiveClockText, renderFarmPanelTabContent } from "./ui.js";
 
@@ -43,6 +43,31 @@ function skillLevelOf(g, name, max) {
 }
 
 const FRENZIED_FISH_FLAT = [ 1, 2, 3 ];
+
+const FRENZIED_FISH_CRIT = [ 50, 50, 0 ];
+
+function fishFrenzyFigures(g) {
+  const wf = fishFrenzyWeather(g);
+  if (wf) return {
+    fish: wf.fish != null ? wf.fish : null,
+    chance: wf.chance != null ? wf.chance : null,
+    guardian: wf.guardian || null
+  };
+  if (weatherOn(g, Date.now()) && fishFrenzyOn) return weatherValuesNow(g).oneDay ? {
+    fish: 1,
+    chance: null,
+    guardian: null
+  } : {
+    fish: null,
+    chance: 40,
+    guardian: null
+  };
+  return {
+    fish: null,
+    chance: null,
+    guardian: null
+  };
+}
 
 function reelMilestonesToday(g, casts) {
   const total = Number(g && g.farmActivity && g.farmActivity["Rod Casted"]);
@@ -296,8 +321,9 @@ export function farmPanelComputeFishingCard(json, farmId, now) {
       limitParts: limitInfo.parts,
       skillBoosts: skillBoosts,
       frenzy: fishFrenzyActive(g) || fishFrenzyOn,
-      frenzyChance: fishFrenzyWeather(g) ? fishFrenzyWeather(g).chance : weatherOn(g, Date.now()) && fishFrenzyOn ? 40 : null,
-      frenzyGuardian: fishFrenzyWeather(g) ? fishFrenzyWeather(g).guardian || null : null,
+      frenzyChance: fishFrenzyFigures(g).chance,
+      frenzyFish: fishFrenzyFigures(g).fish,
+      frenzyGuardian: fishFrenzyFigures(g).guardian,
       reelsLeft: reelsLeft,
       harpoon: placed.has("Harpoon"),
       ancientRod: placed.has("Ancient Rod"),
@@ -345,8 +371,8 @@ function appliedBoostHtml(row) {
     if (row.frenzy && b.name === "Frenzied Fish" && (day.casts > 0 || row.frenzyChance != null)) {
       const rankIdx = Math.min(b.level, 3) - 1;
       const flat = row.frenzyChance != null ? FRENZIED_FISH_WEATHER_RANKS.flat[rankIdx] : FRENZIED_FISH_FLAT[rankIdx];
-      const crit = row.frenzyChance != null ? FRENZIED_FISH_WEATHER_RANKS.crit[rankIdx] : 0;
-      const qty = flat * row.fishReels;
+      const crit = row.frenzyChance != null ? FRENZIED_FISH_WEATHER_RANKS.crit[rankIdx] : row.frenzyFish != null ? FRENZIED_FISH_CRIT[rankIdx] : 0;
+      const qty = Math.round((flat + (row.frenzyChance == null ? crit / 100 : 0)) * row.fishReels * 100) / 100;
       frenzyFlat += qty;
       if (qty > 0) rows.push(boostRow(b.name, `+${fishDigFmt(qty)} fish`));
       else if (row.frenzyChance != null) rows.push(boostRow(b.name, flat > 0 ? `+${fishDigFmt(flat)} fish per reel during Fish Frenzy` : `${crit}% chance +1 fish during Fish Frenzy`));
@@ -359,8 +385,9 @@ function appliedBoostHtml(row) {
     if (row.frenzyChance != null) {
       rows.push(boostRow(row.frenzyGuardian || "Fish Frenzy", `${row.frenzyChance}% chance +1 fish`, "Fish Frenzy"));
     } else {
-      frenzyFlat += row.fishReels;
-      rows.push(boostRow("Fish Frenzy", `+${fishDigFmt(row.fishReels)} fish`, "Frenzied Fish"));
+      const perReel = row.frenzyFish != null ? row.frenzyFish : 1;
+      frenzyFlat += row.fishReels * perReel;
+      rows.push(boostRow(row.frenzyFish != null && row.frenzyGuardian ? row.frenzyGuardian : "Fish Frenzy", `+${fishDigFmt(row.fishReels * perReel)} fish`, row.frenzyFish != null ? "Fish Frenzy" : "Frenzied Fish"));
     }
   }
   if (row.harpoon || day.free > 0) rows.push(boostRow("Harpoon", `${fishDigFmt(day.free)}× free reel (${fishDigFmt(day.casts)} casts)`));
@@ -407,8 +434,8 @@ function totalsHtml(row) {
 }
 
 export function farmPanelRenderFishingCard(row, expanded) {
-  const frenzyIcon = row.frenzyChance != null ? getBoostIcon("Fish Frenzy") : "";
-  const frenzyBadgeHtml = row.frenzyChance != null ? `<span class="harvest-badge" style="background:rgba(255,196,0,0.18);color:#8a6300;">${frenzyIcon || "🐟"} Fish Frenzy active</span>` : "";
+  const frenzyIcon = row.frenzyChance != null || row.frenzyFish != null ? getBoostIcon("Fish Frenzy") : "";
+  const frenzyBadgeHtml = row.frenzyChance != null || row.frenzyFish != null ? `<span class="harvest-badge" style="background:rgba(255,196,0,0.18);color:#8a6300;">${frenzyIcon || "🐟"} Fish Frenzy active</span>` : "";
   const badgeHtml = (row.isReady ? `<span class="harvest-badge is-ready">🟢 ${fishDigFmt(row.reelsLeft)} reels left</span>` : `<span class="harvest-badge is-growing">⏳ No reels left</span>`) + frenzyBadgeHtml;
   const fishHtml = row.fishRows.length ? row.fishRows.map(fishRowHtml).join("") : `<div class="fh-empty">No fish caught yet.</div>`;
   const treasureHtml = row.treasureRows.length ? row.treasureRows.map(treasureRowHtml).join("") : `<div class="fh-empty">No treasures caught yet.</div>`;
